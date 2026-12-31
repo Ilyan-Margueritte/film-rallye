@@ -1,0 +1,38 @@
+name: images
+on:
+  workflow_dispatch:
+    inputs:
+      images: { description: "Images à rendre", default: "110 230 370 480 640 860" }
+      taille: { default: "640x360" }
+      reglages: { default: "--set spp=24" }
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: anomalyco/bloodshot, ref: b3410cf13dd76f8be7ca1764714662fd9fe2e0d2, path: bloodshot }
+      - run: bash .github/setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
+      - name: Compilation
+        working-directory: bloodshot
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p -m 700 "$RUNNER_TEMP/cache"; export BLOOD_CACHE_DIR="$RUNNER_TEMP/cache"
+          cp ../films/*.blood src/examples/flagship/
+          ./scripts/bloodshot setup
+          ./scripts/bloodshot build harmattan
+      - name: Images
+        working-directory: bloodshot
+        env: { BLOODSHOT_TRACE: cpu, IMAGES: "${{ inputs.images }}", TAILLE: "${{ inputs.taille }}", REGLAGES: "${{ inputs.reglages }}" }
+        run: |
+          mkdir -p target/images
+          for f in $IMAGES; do
+            echo "== image $f"
+            time ./target/harmattan --size "$TAILLE" --scale 1 --stills target/images --at "f$f" --set dust_from=$f --set dust_to=$((f+1)) $REGLAGES
+          done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: images, path: bloodshot/target/images }
