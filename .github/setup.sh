@@ -21,3 +21,6 @@ sudo cp -a ff/bin/. /usr/local/bin/
 sudo cp -a ~/.local/opt/wgpu-29/include/. /usr/local/include/
 sudo cp -a ~/.local/opt/wgpu-29/lib/libwgpu_native.* /usr/local/lib/
 sudo ldconfig
+# Bloodshot utilise #embed (C23) : le clang 18 par défaut ne le connaît pas.
+sudo ln -sf /usr/bin/clang-20 /usr/local/bin/clang
+clang --version | head -1
