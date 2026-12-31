@@ -744,7 +744,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
 }
 
 pub fn main() -> u8 {
-    provide { bloodshot.FilmHost } {
+    provide { bloodshot.FilmHost, std.tasks.PoolTasks } {
         let params = try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
         try {
             params.apply_cli_overrides()?
