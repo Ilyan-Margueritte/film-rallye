@@ -82,7 +82,7 @@ priv fn height(x: f32, z: f32) -> f32 {
     let away = smooth(8.0, 52.0, std.f32.abs(x))
     let lump = 0.10 * n.fbm2(x / 3.4, z / 4.6, 3u32) * smooth(1.6, 4.0, std.f32.abs(x))
     let e = std.f32.abs(std.f32.abs(x) - TRACK_X)
-    let rut = -0.065 * (1.0 - smooth(0.10, 0.24, e)) + 0.035 * smooth(0.16, 0.26, e) * (1.0 - smooth(0.26, 0.48, e))
+    let rut = -0.038 * (1.0 - smooth(0.10, 0.24, e)) + 0.035 * smooth(0.16, 0.26, e) * (1.0 - smooth(0.26, 0.48, e))
     corridor(z) + away * dunes(x, z) + lump + rut
 }
 
@@ -405,8 +405,8 @@ priv fn dust_puffs(k: u64, t: f32) -> Vec<bloodshot.Puff> {
             let jet = bloodshot.PuffJet {
                 origin: v(side * TRACK_X, ground - yt + 0.16, ze - zt)
                 velocity: v(side * (1.3 + 1.2 * j1), 2.3 + 1.5 * j2, 2.2 + 2.0 * j1)
-                birth_s: 0.05, radius: 0.24 * front + 0.08, entrain: 0.36, spread: 0.62, settle: 0.10
-                wind: v(-1.1, 0.12, -0.4), swirl: 0.22, life_s: 1.25, density: 0.85 * front, dilute: 0.85
+                birth_s: 0.05, radius: 0.24 * front + 0.08, entrain: 0.42, spread: 0.85, settle: 0.10
+                wind: v(-1.1, 0.12, -0.4), swirl: 0.22, life_s: 1.7, density: 0.85 * front, dilute: 0.85
                 floor_y: .Some(ground - yt), floor_squash: 0.35, seed: (idx.to_i64() & 0xffff).to_u32() * 4u32 + w.to_u32()
             }
             if jet.at(age * rate) is .Some(puff) { out.push(puff) }
@@ -472,8 +472,8 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
         return lens(eye, v(3.0 - 2.4 * u, 2.7 - 0.5 * u, 20.0), far, 40.0, 5.6)
     }
     if k == 1 {
-        let eye = v(9.6 - 1.2 * u, y + 1.15, z + 5.2 - 7.4 * u)
-        return lens(eye.add(hand(t, 0.035)), v(0.0, y + 1.62, z - 0.5).add(hand(t + 9.0, 0.05)), v(1.2, y + 1.5, z), 32.0, 2.8)
+        let eye = v(-13.5 + 1.5 * u, y + 1.25, z + 5.5 - 6.0 * u)
+        return lens(eye.add(hand(t, 0.035)), v(0.0, y + 1.75, z - 2.6).add(hand(t + 9.0, 0.05)), v(-1.2, y + 1.5, z), 24.0, 2.8)
     }
     if k == 2 {
         let eye = v(2.75, y + 0.52, z + 3.7 - 0.7 * u)
@@ -489,8 +489,8 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
         return lens(eye.add(hand(t, 0.03)), v(0.35, y + 1.72, z).add(hand(t + 4.0, 0.03)), v(-0.4, y + 1.6, z + 3.2), 38.0, 2.8)
     }
     let e = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.35, y1: 0.0, x2: 0.45, y2: 1.0 }, ui.clamp01(u))
-    let eye = v(-10.0 - 9.0 * e, 6.5 + 21.0 * e, z - 21.0 - 16.0 * e)
-    lens(eye.add(hand(t * 0.5, 0.06)), v(3.0 + 7.0 * e, 1.0 + 0.5 * e, z + 9.0 + 16.0 * e), v(0.0, 1.5, z), 26.0, 8.0)
+    let eye = v(-15.0 - 17.0 * e, 4.5 + 15.0 * e, z + 7.0 - 12.0 * e)
+    lens(eye.add(hand(t * 0.5, 0.06)), v(2.0 + 9.0 * e, 1.6 + 1.0 * e, z - 5.0 + 3.0 * e), v(0.0, 1.5, z), 26.0, 8.0)
 }
 
 priv fn put(mut s: bloodshot.Scene3D, mesh: bloodshot.MeshId, a: bloodshot.Transform3D, b: bloodshot.Transform3D, mat: bloodshot.Material3D) {
@@ -501,8 +501,8 @@ priv fn put(mut s: bloodshot.Scene3D, mesh: bloodshot.MeshId, a: bloodshot.Trans
 priv fn dusty(top: f32, grime: f32, base: f32) -> bloodshot.Weathering {
     bloodshot.Weathering {
         mottle: 0.22, roughness_breakup: 0.4, scale: 2.2
-        top_amount: top, top_color: v(0.50, 0.33, 0.19), top_roughness: 0.92, top_threshold: 0.35
-        grime_amount: grime, grime_color: v(0.44, 0.28, 0.16), grime_height: 1.5, grime_base_y: base
+        top_amount: top * 0.7, top_color: v(0.50, 0.33, 0.19), top_roughness: 0.92, top_threshold: 0.35
+        grime_amount: grime * 0.5, grime_color: v(0.44, 0.28, 0.16), grime_height: 1.5, grime_base_y: base
     }
 }
 
@@ -531,7 +531,7 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
         let close = wheel(b, side, axle)
         put(mut s, r.tyre, open, close, bloodshot.Material3D {
             albedo: v(0.030, 0.027, 0.025), roughness: 0.86, diffuse_roughness: 0.6
-            weather: bloodshot.Weathering { mottle: 0.5, scale: 5.0, grime_amount: 0.75, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
+            weather: bloodshot.Weathering { mottle: 0.5, scale: 5.0, grime_amount: 0.30, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
         })
         put(mut s, r.rim, open, close, bloodshot.Material3D { albedo: v(0.60, 0.58, 0.54), metallic: 0.85, roughness: 0.42, weather: dusty(0.3, 0.55, base) })
     }
@@ -549,7 +549,7 @@ impl bloodshot.Painter for Desert {
                 spp: r.spp, bounces: 5u32, denoise_passes: 2u32, coverage_filter: 0.6
                 exposure: r.exposure, firefly_limit: 10.0
                 hdri: bloodshot.Environment3D { image: r.sky, linear_filter: true }
-                fog: bloodshot.Fog { density: 0.0011, height_falloff: 0.018, start_m: 12.0, max_opacity: 0.86, color: v(0.62, 0.46, 0.32).mul(r.sun * 0.16), sun_inscatter: 0.25 }
+                fog: bloodshot.Fog { density: 0.0006, height_falloff: 0.018, start_m: 12.0, max_opacity: 0.86, color: v(0.62, 0.46, 0.32).mul(r.sun * 0.16), sun_inscatter: 0.25 }
             })
             stage.scene3d.instance(r.grounds[k], bloodshot.Transform3D {}, r.sand)
             draw_truck(r.truck, mut stage.scene3d, a, b)
@@ -566,18 +566,20 @@ impl bloodshot.Painter for Desert {
                 bloom_threshold: 1.1, bloom_intensity: 0.05, bloom_radius_px: 26.0, halation_intensity: 0.05
                 vignette: 0.20, grain: 0.018
             })
+            let cw = stage.canvas.w
+            let unit = cw / 960.0
             let ink = bloodshot.ramp(sample.t_ns, bloodshot.ms(2200), bloodshot.ms(1200)) * (1.0 - bloodshot.ramp(sample.t_ns, bloodshot.ms(5200), bloodshot.ms(900)))
             let last = bloodshot.ramp(sample.t_ns, bloodshot.ms(35600), bloodshot.ms(1200)) * (1.0 - bloodshot.ramp(sample.t_ns, bloodshot.ms(38600), bloodshot.ms(900)))
             let shown = std.f32.max(ink, last)
             if shown > 0.002 {
                 bloodshot.draw_text(mut w, mut stage, "title", "HARMATTAN", bloodshot.TextSpec {
-                    x: 480.0 - r.title_w * 0.5, y: 92.0, size_pt: 54.0, face: ui.FACE_MEDIUM
+                    x: (cw - r.title_w * unit) * 0.5, y: 92.0 * unit, size_pt: 54.0 * unit, face: ui.FACE_MEDIUM
                     ink: ui.Color.srgb(255u8, 246u8, 230u8, shown)
                 })
             }
             let black = std.f32.max(1.0 - bloodshot.ramp(sample.t_ns, 0, bloodshot.ms(1100)), bloodshot.ramp(sample.t_ns, bloodshot.ms(38700), bloodshot.ms(1200)))
             if black > 0.002 {
-                let _ = bloodshot.draw_panel(mut w, "fade", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: ui.Color.srgb(0u8, 0u8, 0u8, black) })
+                let _ = bloodshot.draw_panel(mut w, "fade", ui.Rect.new(0.0, 0.0, cw, stage.canvas.h), bloodshot.PanelSpec { fill: ui.Color.srgb(0u8, 0u8, 0u8, black) })
             }
         }
     }
@@ -705,7 +707,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         let cloud = bloodshot.bake_billows(puffs.view_of(), DUST_LO, DUST_HI, 0.13, bloodshot.BillowSpec { octaves: 6u32, relief: 0.7, edge: 0.32, wisp: 0.75 })?
         dust.push(bloodshot.Medium3D {
             phase_back_weight: 0.2, phase_back_g: 0.3, max_steps: 1024u32, max_scatters: 12u32
-            ..cloud.medium(mut g, 1.5, v(0.965, 0.90, 0.80), 0.6)?
+            ..cloud.medium(mut g, 7.0, v(0.965, 0.90, 0.80), 0.6)?
         })
     }
     let truck = Truck {
