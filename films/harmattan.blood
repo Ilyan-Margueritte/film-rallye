@@ -235,8 +235,8 @@ priv fn darkwork() -> bloodshot.Mesh3D {
     }
     pipe(mut m, v(-0.95, 0.60, AXLE_F), v(0.95, 0.60, AXLE_F), 0.085)
     pipe(mut m, v(-0.95, 0.60, AXLE_R), v(0.95, 0.60, AXLE_R), 0.095)
-    m.push_mesh(bloodshot.Mesh3D.sphere(0.22, 24), bloodshot.Transform3D.at(v(0.12, 0.60, AXLE_F)))
-    m.push_mesh(bloodshot.Mesh3D.sphere(0.24, 24), bloodshot.Transform3D.at(v(0.0, 0.60, AXLE_R)))
+    m.push_mesh(bloodshot.Mesh3D.sphere(0.22, 2), bloodshot.Transform3D.at(v(0.12, 0.60, AXLE_F)))
+    m.push_mesh(bloodshot.Mesh3D.sphere(0.24, 2), bloodshot.Transform3D.at(v(0.0, 0.60, AXLE_R)))
     // Grille: recess and slats. Bumper and skid plate.
     block(mut m, v(0.0, 1.66, 3.185), v(1.50, 0.46, 0.05), 0.015)
     for i in 0..6 { block(mut m, v(0.0, 1.48 + 0.072 * i.to_f32(), 3.215), v(1.44, 0.022, 0.05), 0.008) }
@@ -288,8 +288,8 @@ priv fn metalwork() -> bloodshot.Mesh3D {
         let x: f32 = if s == 0 { -1.212 } else { 1.212 }
         for i in 0..44 {
             let z = -3.52 + 0.0975 * i.to_f32()
-            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 8), bloodshot.Transform3D.at(v(x, 2.50, z)))
-            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 8), bloodshot.Transform3D.at(v(x, 1.385, z)))
+            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 0), bloodshot.Transform3D.at(v(x, 2.50, z)))
+            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 0), bloodshot.Transform3D.at(v(x, 1.385, z)))
         }
     }
     // Lamp bezels.
