@@ -90,21 +90,23 @@ priv fn height(x: f32, z: f32) -> f32 {
 }
 
 /// Non-uniform grid: centimetres in the ruts, tens of metres on the skyline.
-priv fn terrain(center_z: f32) -> bloodshot.Mesh3D {
+priv fn terrain(mut g: bloodshot.Geometry3D, center_z: f32) -> bloodshot.MeshId fails { bloodshot.Error } {
     let m = bloodshot.Mesh3D {}
-    let nx: u64 = 341
-    let nz: u64 = 561
+    let paint: Vec<bloodshot.Paint3D> = []
+    let n = bloodshot.Noise { seed: 91u32 }
+    let nx: u64 = 601
+    let nz: u64 = 801
     let xs = Vec.with_capacity<f32>(nx)
     for i in 0..nx {
-        let u = (i.to_f32() - 170.0) / 25.0
+        let u = (i.to_f32() - 300.0) / 44.1
         xs.push(1.9 * std.f32.sinh(u))
     }
     let zs = Vec.with_capacity<f32>(nz)
     for j in 0..nz {
-        let q = j.to_f32() - 280.0
+        let q = j.to_f32() - 400.0
         let a = std.f32.abs(q)
         let far = std.f32.max(a - 200.0, 0.0)
-        let d = 0.45 * a + 0.13 * far * far
+        let d = 0.45 * a + 0.019 * far * far
         zs.push(center_z + if q < 0.0 { -d } else { d })
     }
     for j in 0..nz {
@@ -114,7 +116,12 @@ priv fn terrain(center_z: f32) -> bloodshot.Mesh3D {
             let e = 0.05 + 0.004 * std.f32.abs(x)
             let dx = (height(x + e, z) - height(x - e, z)) / (2.0 * e)
             let dz = (height(x, z + 0.2) - height(x, z - 0.2)) / 0.4
-            m.vertex(v(x, height(x, z), z), v(-dx, 1.0, -dz).unit(), x, z)
+            let at = v(x, height(x, z), z)
+            // Slowly bent UVs: ripples meander and the tile never lines up with itself.
+            let bend = 1.6 * n.fbm2(x / 21.0, z / 17.0, 2u32)
+            let sway = 1.6 * n.fbm2(x / 19.0 + 40.0, z / 23.0, 2u32)
+            m.vertex(at, v(-dx, 1.0, -dz).unit(), x + bend, z + sway)
+            paint.push(bloodshot.Paint3D { tint: sand_tint(n, x, z, std.f32.sqrt(dx * dx + dz * dz)), source: at })
         }
     }
     for j in 0..(nz - 1) {
@@ -122,6 +129,41 @@ priv fn terrain(center_z: f32) -> bloodshot.Mesh3D {
             let a = j * nx + i
             m.triangle(a, a + nx, a + 1)
             m.triangle(a + 1, a + nx, a + nx + 1)
+        }
+    }
+    g.painted_mesh(move m, paint.view_of())?
+}
+
+/// Pale loose sand on the slip faces, warm and dark patches elsewhere, packed sand in the corridor.
+priv fn sand_tint(n: bloodshot.Noise, x: f32, z: f32, slope: f32) -> bloodshot.V3 {
+    let patch = n.fbm2(x / 16.0, z / 27.0, 4u32) + 0.6 * n.fbm2(x / 2.3, z / 3.9, 3u32)
+    let loose = smooth(0.34, 0.60, slope)
+    let packed = 1.0 - smooth(1.5, 3.2, std.f32.abs(x) + 0.5 * n.fbm2(x / 1.1, z / 2.4, 2u32))
+    let light = ui.clamp01(0.84 + 0.17 * patch + 0.10 * loose - 0.10 * packed)
+    let warm = ui.clamp01(0.5 + 0.8 * n.fbm2(x / 44.0 + 9.0, z / 61.0, 3u32))
+    v(light, light * (0.93 + 0.07 * warm), light * (0.86 + 0.14 * warm))
+}
+
+/// Tread prints on the floor of both ruts, where wind ripples cannot survive.
+priv fn prints(center_z: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let rows: u64 = 1501
+    for s in 0..2 {
+        let side: f32 = if s == 0 { -1.0 } else { 1.0 }
+        for j in 0..rows {
+            let z = center_z + (j.to_f32() - 750.0) * 0.12
+            let x0 = side * TRACK_X
+            let y = height(x0, z) + 0.010
+            let dz = (height(x0, z + 0.2) - height(x0, z - 0.2)) / 0.4
+            for e in 0..2 {
+                let w = e.to_f32() * 2.0 - 1.0
+                m.vertex(v(x0 + w * 0.17, y, z), v(0.0, 1.0, -dz).unit(), e.to_f32(), z / 0.34)
+            }
+        }
+        for j in 0..(rows - 1) {
+            let a = s * rows * 2 + j * 2
+            m.triangle(a, a + 2, a + 1)
+            m.triangle(a + 1, a + 2, a + 3)
         }
     }
     m
@@ -528,6 +570,8 @@ priv struct Truck {
 pub struct Desert {
     priv grounds: Vec<bloodshot.MeshId>
     priv sand: bloodshot.Material3D
+    priv prints: Vec<bloodshot.MeshId>
+    priv pressed: bloodshot.Material3D
     priv stones: Vec<bloodshot.MeshId>
     priv truck: Truck
     priv panel: bloodshot.MeshId
@@ -653,6 +697,7 @@ impl bloodshot.Painter for Desert {
                 fog: bloodshot.Fog { density: 0.0006, height_falloff: 0.018, start_m: 12.0, max_opacity: 0.86, color: v(0.62, 0.46, 0.32).mul(r.sun * 0.16), sun_inscatter: 0.25 }
             })
             stage.scene3d.instance(r.grounds[k], bloodshot.Transform3D {}, r.sand)
+            stage.scene3d.instance(r.prints[k], bloodshot.Transform3D {}, r.pressed)
             let rock = bloodshot.Material3D { albedo: v(0.30, 0.20, 0.13), roughness: 0.9, diffuse_roughness: 0.6, weather: bloodshot.Weathering { mottle: 0.5, scale: 9.0, top_amount: 0.35, top_color: v(0.55, 0.35, 0.19) } }
             stage.scene3d.instance(r.stones[k], bloodshot.Transform3D {}, rock)
             stage.scene3d.sphere_cloud(flying_sand(k, t + stage.shutter_s * 0.5, stage.shutter_s), bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.56, 0.35, 0.19), roughness: 0.9 })
@@ -711,14 +756,46 @@ priv fn controls(mut p: bloodshot.FilmParams) -> Settings fails { bloodshot.Erro
 }
 
 priv fn sand_material(mut g: bloodshot.Geometry3D) -> bloodshot.Material3D needs { std.tasks.Tasks } fails { bloodshot.Error } {
-    // Terrain UVs are metres; one ripple tile spans 2.6 m, about 13 cm from crest to crest.
-    let ripples = bloodshot.wind_ripples(1024u32, 1024u32, bloodshot.WindRippleSpec { ripples: 20.0, waviness: 0.62, seed: 58u32 })
-    let grit = bloodshot.fbm_tile(1024u32, 1024u32, 96u32, 3u32, 5u32)
-    let relief = ripples.add(grit.scale(0.10))
+    // Terrain UVs are metres; one tile spans 5.2 m, about 13 cm from crest to crest.
+    let px = 2048u32
+    let crests = bloodshot.wind_ripples(px, px, bloodshot.WindRippleSpec { ripples: 40.0, waviness: 0.72, seed: 58u32 })
+    let fine = bloodshot.wind_ripples(px, px, bloodshot.WindRippleSpec { ripples: 64.0, waviness: 0.9, sharpness: 0.4, seed: 17u32 })
+    // Gusts leave some patches sharp and wipe others almost flat.
+    let gust = bloodshot.fbm_tile_par(px, px, 5u32, 4u32, 23u32).smoothstep(0.36, 0.60).fma(0.72, 0.28)
+    let grain = bloodshot.fbm_tile_par(px, px, 340u32, 2u32, 5u32)
+    let lumps = bloodshot.fbm_tile_par(px, px, 60u32, 4u32, 8u32)
+    let relief = crests.bias(-0.5).mul(gust).add(fine.scale(0.12)).add(lumps.scale(0.16)).add(grain.scale(0.07))
+    // Coarse pale grains ride on the crests, fine dark ones settle between them.
+    let shade = crests.mul(gust).scale(0.20).add(grain.scale(0.34)).add(lumps.scale(0.16)).bias(0.52).clamp(0.45, 1.0)
+    let colour = bloodshot.Color2D.from_planes(shade, shade.pow(1.10), shade.pow(1.25), bloodshot.Field2D.fill(px, px, 1.0))?
     bloodshot.Material3D {
-        albedo: v(0.58, 0.355, 0.185), roughness: 0.93, diffuse_roughness: 0.8, specular_weight: 0.35
-        normal_map: relief.to_slope(3.4, .Repeat).upload_normal16(mut g)?, normal_strength: 0.8, specular_aa: 1.0, uv_scale: 0.385
-        weather: bloodshot.Weathering { mottle: 0.16, micro_bump: 0.0, scale: 0.21 }
+        albedo: v(0.84, 0.545, 0.305), roughness: 0.95, diffuse_roughness: 0.85, specular_weight: 0.3
+        albedo_map: colour.upload_srgb(mut g)?
+        normal_map: relief.to_slope(3.4, .Repeat).upload_normal16(mut g)?, normal_strength: 0.9, specular_aa: 1.0, uv_scale: 0.1923
+    }
+}
+
+/// Packed sand printed by a block tread: u crosses the tyre, v repeats every 34 cm.
+priv fn pressed_material(mut g: bloodshot.Geometry3D) -> bloodshot.Material3D needs { std.tasks.Tasks } fails { bloodshot.Error } {
+    let px = 512u32
+    let lugs = bloodshot.Field2D.zeros(px, px)
+    for y in 0u32..px {
+        for x in 0u32..px {
+            let u = x.to_f32() / 512.0
+            let w = y.to_f32() / 512.0
+            let half: f32 = if u < 0.5 { 0.0 } else { 0.5 }
+            let c = (w + 0.35 * std.f32.abs(u - 0.5)) * 4.0 + half
+            let bar = c - std.f32.floor(c)
+            let off = std.f32.abs(u - 0.5)
+            if bar < 0.58 && off > 0.035 && off < 0.44 { lugs.set(x, y, 1.0) }
+        }
+    }
+    let crumbs = bloodshot.fbm_tile_par(px, px, 14u32, 5u32, 31u32)
+    let wear = bloodshot.fbm_tile_par(px, px, 3u32, 3u32, 12u32).smoothstep(0.30, 0.62).fma(0.7, 0.3)
+    let relief = lugs.blur_gaussian(7.0, .Repeat).mul(wear).scale(-1.0).add(crumbs.scale(0.5))
+    bloodshot.Material3D {
+        albedo: v(0.53, 0.325, 0.172), roughness: 0.93, diffuse_roughness: 0.8, specular_weight: 0.3
+        normal_map: relief.to_slope(9.0, .Repeat).upload_normal16(mut g)?, normal_strength: 0.8, specular_aa: 1.0
     }
 }
 
@@ -764,6 +841,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     let g = bloodshot.Geometry3D {}
     let grounds: Vec<bloodshot.MeshId> = []
     let stones: Vec<bloodshot.MeshId> = []
+    let treads: Vec<bloodshot.MeshId> = []
     // Rendering a range: only its shots need real ground. A full-film check builds them all.
     let whole = c.dust_to <= c.dust_from
     let first_shot = shot_at(bloodshot.secs(c.dust_from * FRAME_NS))
@@ -772,10 +850,12 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         if !whole && (k < first_shot || k > last_shot) {
             grounds.push(g.add(bloodshot.Mesh3D.panel()))
             stones.push(g.add(bloodshot.Mesh3D.panel()))
+            treads.push(g.add(bloodshot.Mesh3D.panel()))
             continue
         }
         let mid = if k == 0 { 60.0 } else if k == 3 { JUMP_Z + 10.0 } else { SHOTS[k].z0 + SPEED * pace(k) * 0.5 * (SHOTS[k].end - SHOTS[k].start) }
-        grounds.push(g.add(terrain(mid)))
+        grounds.push(terrain(mut g, mid)?)
+        treads.push(g.add(prints(mid)))
         stones.push(g.add(gravel(if k == 0 { 105.0 } else { mid }, 700u32 + 16u32 * k.to_u32())))
     }
     let options = bloodshot.PhysicalSkyOptions {
@@ -802,7 +882,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         number: number_map(mut g)?
     }
     let rig = Desert {
-        grounds: move grounds, stones: move stones, sand: sand_material(mut g)?, truck: move truck
+        grounds: move grounds, stones: move stones, sand: sand_material(mut g)?, prints: move treads, pressed: pressed_material(mut g)?, truck: move truck
         panel: g.add(bloodshot.Mesh3D.panel()), hull: g.add(move hull), sky, dust: move dust, dust_from: c.dust_from
         sun: c.sun, exposure: c.exposure, spp: c.spp, title_w: bloodshot.exact_advance("HARMATTAN", 54.0, ui.FACE_MEDIUM)
     }
