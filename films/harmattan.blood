@@ -558,11 +558,11 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
     if k == 3 {
         let ez = JUMP_Z + 21.0
         let eye = v(5.0, height(5.0, ez) + 0.42, ez)
-        return lens(eye.add(hand(t, 0.012)), v(0.0, y * 0.75 + 1.35, z + 0.6), v(1.0, y + 1.4, z + 3.0), 30.0 - 6.0 * u, 4.0)
+        return lens(eye.add(hand(t, 0.012)), v(0.0, y + 1.75, z + 0.6), v(1.0, y + 1.4, z + 3.0), 23.0 - 3.0 * u, 4.0)
     }
     if k == 4 {
         let eye = v(-3.9 - 1.0 * u, y + 1.35 - 0.35 * u, z + 11.8 - 2.6 * u)
-        return lens(eye.add(hand(t, 0.03)), v(0.35, y + 1.72, z).add(hand(t + 4.0, 0.03)), v(-0.4, y + 1.6, z + 3.2), 38.0, 2.8)
+        return lens(eye.add(hand(t, 0.03)), v(0.35, y + 1.95, z).add(hand(t + 4.0, 0.03)), v(-0.4, y + 1.6, z + 3.2), 32.0, 2.8)
     }
     let e = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.35, y1: 0.0, x2: 0.45, y2: 1.0 }, ui.clamp01(u))
     let eye = v(-9.5 - 9.0 * e, 3.6 + 9.5 * e, z - 15.0 - 15.0 * e)
