@@ -414,45 +414,15 @@ priv fn canvas() -> bloodshot.Mesh3D {
 
 priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
 
-/// Tyre about local +Y (outboard): carcass, then two staggered rows of chunky blocks.
-priv fn tyre() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D.lathe([
-        p(0.300, -0.150), p(0.340, -0.178), p(0.430, -0.190), p(0.520, -0.184), p(0.566, -0.162), p(0.588, -0.120)
-        p(0.594, 0.0), p(0.588, 0.120), p(0.566, 0.162), p(0.520, 0.184), p(0.430, 0.190), p(0.340, 0.178), p(0.300, 0.150)
-    ], 120)
-    let count: u64 = 30
-    for i in 0..count {
-        for s in 0..2 {
-            let side: f32 = if s == 0 { -1.0 } else { 1.0 }
-            let a = (i.to_f32() + 0.5 * s.to_f32()) * 2.0 * std.f32.PI / count.to_f32()
-            let out = v(std.f32.cos(a), 0.0, std.f32.sin(a))
-            let along = v(-std.f32.sin(a), 0.0, std.f32.cos(a))
-            // x outward, y across the tread, z around: right-handed because out x up = along.
-            let lug = bloodshot.Transform3D { x: out, y: v(0.0, 1.0, 0.0), z: along.mul(-1.0), origin: out.mul(0.592).add(v(0.0, side * 0.088, 0.0)) }
-            m.push_beveled_box(v(0.056, 0.140, 0.074), 0.010, 3, lug.rotated_about(out, side * 0.32))
-            let shoulder = bloodshot.Transform3D { x: out, y: v(0.0, 1.0, 0.0), z: along.mul(-1.0), origin: out.mul(0.560).add(v(0.0, side * 0.172, 0.0)) }
-            m.push_beveled_box(v(0.078, 0.034, 0.058), 0.008, 3, shoulder)
-        }
-    }
-    m
+/// Plug for the open bore of the imported wheel, about local +Y (outboard).
+priv fn hub() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([p(0.0, 0.050), p(0.040, 0.048), p(0.058, 0.040), p(0.068, 0.020), p(0.068, -0.110), p(0.0, -0.110)], 48)
 }
 
-priv fn rim() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D.lathe([
-        p(0.0, 0.060), p(0.085, 0.060), p(0.095, 0.050), p(0.100, 0.012), p(0.150, -0.004), p(0.205, 0.020), p(0.245, 0.060)
-        p(0.272, 0.120), p(0.300, 0.146), p(0.318, 0.150), p(0.322, 0.140), p(0.304, 0.120), p(0.296, -0.150), p(0.0, -0.150)
-    ], 96)
-    for i in 0..10 {
-        let a = i.to_f32() * 0.2 * std.f32.PI
-        let c = v(0.142 * std.f32.cos(a), 0.0, 0.142 * std.f32.sin(a))
-        pipe(mut m, c.add(v(0.0, -0.01, 0.0)), c.add(v(0.0, 0.030, 0.0)), 0.014)
-    }
-    for i in 0..20 {
-        let a = i.to_f32() * 0.1 * std.f32.PI
-        let c = v(0.286 * std.f32.cos(a), 0.0, 0.286 * std.f32.sin(a))
-        pipe(mut m, c.add(v(0.0, 0.12, 0.0)), c.add(v(0.0, 0.152, 0.0)), 0.008)
-    }
-    m
+/// The modelled wheel has its axle on X, its deep dish on -X and a radius of 0.5.
+priv fn wheel_fit(world: bloodshot.Transform3D) -> bloodshot.Transform3D {
+    let k = WHEEL_R / 0.5
+    bloodshot.Transform3D { x: v(0.0, -k, 0.0), y: v(k, 0.0, 0.0), z: v(0.0, 0.0, k) }.compose(world)
 }
 
 /// A number plate quad facing +X (side = 1) or -X (side = -1), with upright UVs.
@@ -568,7 +538,7 @@ priv fn flying_sand(k: u64, t: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
 priv struct Truck {
     priv paint: bloodshot.MeshId, priv accent: bloodshot.MeshId, priv dark: bloodshot.MeshId
     priv glass: bloodshot.MeshId, priv metal: bloodshot.MeshId, priv lamp: bloodshot.MeshId
-    priv canvas: bloodshot.MeshId, priv tyre: bloodshot.MeshId, priv rim: bloodshot.MeshId
+    priv canvas: bloodshot.MeshId, priv hub: bloodshot.MeshId, priv wheel: Vec<bloodshot.GlbInstance3D>
     priv plate_r: bloodshot.MeshId, priv plate_l: bloodshot.MeshId, priv number: bloodshot.Map3D
 }
 
@@ -679,11 +649,14 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
         let axle: f32 = if w < 2 { AXLE_F } else { AXLE_R }
         let open = wheel(a, side, axle)
         let close = wheel(b, side, axle)
-        put(mut s, r.tyre, open, close, bloodshot.Material3D {
-            albedo: v(0.030, 0.027, 0.025), roughness: 0.86, diffuse_roughness: 0.6
-            weather: bloodshot.Weathering { mottle: 0.5, scale: 5.0, grime_amount: 0.30, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
-        })
-        put(mut s, r.rim, open, close, bloodshot.Material3D { albedo: v(0.30, 0.29, 0.27), metallic: 0.35, roughness: 0.58, weather: dusty(0.5, 0.7, base) })
+        for piece in r.wheel {
+            let fit = wheel_fit(piece.world)
+            put(mut s, piece.part.mesh, open.compose(fit), close.compose(fit), bloodshot.Material3D {
+                weather: bloodshot.Weathering { mottle: 0.25, scale: 5.0, grime_amount: 0.30, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
+                ..piece.part.material
+            })
+        }
+        put(mut s, r.hub, open, close, bloodshot.Material3D { albedo: v(0.16, 0.13, 0.11), metallic: 0.6, roughness: 0.6, weather: dusty(0.5, 0.7, base) })
     }
 }
 
@@ -882,7 +855,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     }
     let truck = Truck {
         paint: worn(mut g, paintwork(), 0.45)?, accent: worn(mut g, accents(), 0.45)?, dark: g.add(darkwork()), glass: g.add(glasswork())
-        metal: worn(mut g, metalwork(), 0.45)?, lamp: g.add(lamps()), canvas: g.add(canvas()), tyre: g.add(tyre()), rim: g.add(rim())
+        metal: worn(mut g, metalwork(), 0.45)?, lamp: g.add(lamps()), canvas: g.add(canvas()), hub: g.add(hub()), wheel: bloodshot.load_gltf_file(mut g, "../modeles/roue.glb")?
         plate_r: g.add(plate(1.0, 1.226, -2.35, 2.10, 1.05, 0.79)), plate_l: g.add(plate(-1.0, 1.226, -2.35, 2.10, 1.05, 0.79))
         number: number_map(mut g)?
     }
