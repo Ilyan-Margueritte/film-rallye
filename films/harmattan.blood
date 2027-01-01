@@ -68,14 +68,19 @@ priv fn dunes(x: f32, z: f32) -> f32 {
     let warp = 1.5 * n.fbm2(x / 190.0, z / 150.0, 3u32)
     let phase = (x * 0.95 + z * 0.22) / 62.0 + warp
     let s = phase - std.f32.floor(phase)
-    let ridge: f32 = if s < 0.74 {
+    let sharp: f32 = if s < 0.74 {
         let a = s / 0.74
         a * a * (1.9 - 0.9 * a)
     } else {
         let b = (1.0 - s) / 0.26
         b * (0.55 + 0.45 * b)
     }
-    let tall = 7.5 + 24.0 * smooth(90.0, 420.0, std.f32.abs(x))
+    // Far crests are rounded and broad enough for the coarse skyline grid to follow.
+    let soft = smooth(85.0, 260.0, std.f32.abs(x))
+    let top = 0.74 - 0.14 * soft
+    let q = if s < top { 0.5 * s / top } else { 0.5 + 0.5 * (s - top) / (1.0 - top) }
+    let ridge = sharp * (1.0 - soft) + (0.5 - 0.5 * std.f32.cos(6.2831853 * q)) * soft
+    let tall = 7.5 + 13.0 * smooth(90.0, 420.0, std.f32.abs(x))
     let vary = 0.62 + 0.75 * n.fbm2(x / 140.0 + 31.0, z / 120.0 - 7.0, 2u32)
     ridge * tall * std.f32.max(vary, 0.12)
 }
@@ -139,9 +144,9 @@ priv fn sand_tint(n: bloodshot.Noise, x: f32, z: f32, slope: f32) -> bloodshot.V
     let patch = n.fbm2(x / 16.0, z / 27.0, 4u32) + 0.6 * n.fbm2(x / 2.3, z / 3.9, 3u32)
     let loose = smooth(0.34, 0.60, slope)
     let packed = 1.0 - smooth(1.5, 3.2, std.f32.abs(x) + 0.5 * n.fbm2(x / 1.1, z / 2.4, 2u32))
-    let light = ui.clamp01(0.84 + 0.17 * patch + 0.10 * loose - 0.10 * packed)
+    let light = ui.clamp01(0.79 + 0.40 * patch + 0.14 * loose - 0.13 * packed)
     let warm = ui.clamp01(0.5 + 0.8 * n.fbm2(x / 44.0 + 9.0, z / 61.0, 3u32))
-    v(light, light * (0.93 + 0.07 * warm), light * (0.86 + 0.14 * warm))
+    v(light, light * (0.90 + 0.10 * warm), light * (0.76 + 0.24 * warm))
 }
 
 /// Tread prints on the floor of both ruts, where wind ripples cannot survive.
@@ -766,7 +771,7 @@ priv fn sand_material(mut g: bloodshot.Geometry3D) -> bloodshot.Material3D needs
     let lumps = bloodshot.fbm_tile_par(px, px, 60u32, 4u32, 8u32)
     let relief = crests.bias(-0.5).mul(gust).add(fine.scale(0.12)).add(lumps.scale(0.16)).add(grain.scale(0.07))
     // Coarse pale grains ride on the crests, fine dark ones settle between them.
-    let shade = crests.mul(gust).scale(0.20).add(grain.scale(0.34)).add(lumps.scale(0.16)).bias(0.52).clamp(0.45, 1.0)
+    let shade = crests.mul(gust).scale(0.28).add(grain.scale(0.55)).add(lumps.scale(0.20)).bias(0.40).clamp(0.35, 1.0)
     let colour = bloodshot.Color2D.from_planes(shade, shade.pow(1.10), shade.pow(1.25), bloodshot.Field2D.fill(px, px, 1.0))?
     bloodshot.Material3D {
         albedo: v(0.84, 0.545, 0.305), roughness: 0.95, diffuse_roughness: 0.85, specular_weight: 0.3
