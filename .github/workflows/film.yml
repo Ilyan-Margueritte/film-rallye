@@ -35,9 +35,10 @@ jobs:
         working-directory: bloodshot
         run: |
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$TAG" --notes "Rendu en cours" --target "$GITHUB_SHA"
-          time ./target/harmattan --audio-out target/son.wav
+          time ./target/harmattan --audio-out target/musique.wav
+          bash ../son/mixer.sh target/musique.wav target/son.wav
           ffmpeg -hide_banner -i target/son.wav -af ebur128=peak=true -f null - 2>&1 | tail -14
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" target/son.wav
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" target/son.wav target/musique.wav
   lot:
     needs: compilation
     runs-on: ubuntu-24.04
@@ -76,5 +77,5 @@ jobs:
           ffmpeg -v error -f concat -safe 0 -i liste.txt -i son.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:v libx264 -preset slow -crf 16 -c:a aac -b:a 256k -shortest -movflags +faststart harmattan.mp4
           ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames,duration -of compact harmattan.mp4
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" harmattan.mp4
-          for f in lot-*.mkv; do gh release delete-asset "$TAG" "$f" -R "$GITHUB_REPOSITORY" -y; done
+          for f in lot-*.mkv; do gh release delete-asset "$TAG" "$f" -R "$GITHUB_REPOSITORY" -y || sleep 5; done
           gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "Harmattan, ${{ inputs.taille }}, 24 images/s, 40 s"

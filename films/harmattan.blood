@@ -254,6 +254,10 @@ priv fn darkwork() -> bloodshot.Mesh3D {
         block(mut m, v(x * 1.0085, 1.58, 2.72), v(0.004, 0.92, 0.012), 0.001)
         block(mut m, v(x * 1.0085, 1.14, 1.98), v(0.004, 0.012, 1.48), 0.001)
     }
+    // Bull bar, powder-coated.
+    pipe(mut m, v(-0.72, 0.98, 3.42), v(-0.72, 1.44, 3.40), 0.030)
+    pipe(mut m, v(0.72, 0.98, 3.42), v(0.72, 1.44, 3.40), 0.030)
+    pipe(mut m, v(-0.72, 1.44, 3.40), v(0.72, 1.44, 3.40), 0.030)
     // Wipers and whip aerials.
     pipe(mut m, v(-0.70, 2.10, 3.145), v(-0.10, 2.36, 3.045), 0.010)
     pipe(mut m, v(0.15, 2.10, 3.145), v(0.75, 2.36, 3.045), 0.010)
@@ -274,10 +278,7 @@ priv fn glasswork() -> bloodshot.Mesh3D {
 
 priv fn metalwork() -> bloodshot.Mesh3D {
     let m = bloodshot.Mesh3D {}
-    // Bull bar, exhaust, box rails and latches.
-    pipe(mut m, v(-0.72, 0.98, 3.42), v(-0.72, 1.44, 3.40), 0.030)
-    pipe(mut m, v(0.72, 0.98, 3.42), v(0.72, 1.44, 3.40), 0.030)
-    pipe(mut m, v(-0.72, 1.44, 3.40), v(0.72, 1.44, 3.40), 0.030)
+    // Exhaust, box rails and latches.
     pipe(mut m, v(-1.21, 0.72, 0.86), v(-1.30, 0.70, 0.40), 0.06)
     for s in 0..2 {
         let x: f32 = if s == 0 { -1.225 } else { 1.225 }
@@ -339,6 +340,28 @@ priv fn canvas() -> bloodshot.Mesh3D {
     let shell = m.creased_normals(50.0).solidified(0.012, 0.0)
     block(mut shell, v(0.0, 2.72, -3.57), v(2.30, 0.50, 0.03), 0.01)
     block(mut shell, v(0.0, 2.72, 0.73), v(2.30, 0.50, 0.03), 0.01)
+    // Gables: close the arch above the boards.
+    for e in 0..2 {
+        let gable = bloodshot.Mesh3D {}
+        let z: f32 = if e == 0 { -3.60 } else { 0.76 }
+        let n = v(0.0, 0.0, if e == 0 { -1.0 } else { 1.0 })
+        for i in 0..(nu + 1) {
+            let a = -1.0 + 2.0 * i.to_f32() / nu.to_f32()
+            gable.vertex(v(1.20 * a, 2.47, z), n, a, 0.0)
+            gable.vertex(v(1.20 * a, 2.62 + 0.56 * (1.0 - a * a * a * a), z), n, a, 0.3)
+        }
+        for i in 0..nu {
+            let b = i * 2
+            if e == 0 {
+                gable.triangle(b, b + 1, b + 2)
+                gable.triangle(b + 2, b + 1, b + 3)
+            } else {
+                gable.triangle(b, b + 2, b + 1)
+                gable.triangle(b + 2, b + 3, b + 1)
+            }
+        }
+        shell.push_mesh(gable, bloodshot.Transform3D {})
+    }
     shell
 }
 
@@ -552,7 +575,9 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
         return lens(eye.add(hand(t, 0.035)), v(0.0, y + 1.75, z - 2.6).add(hand(t + 9.0, 0.05)), v(-1.2, y + 1.5, z), 24.0, 2.8)
     }
     if k == 2 {
-        let eye = v(2.55, y + 0.34, z - 4.9 + 0.5 * u)
+        // The bank beside the track can rise above the hub: never let the lens go under the sand.
+        let ez = z - 4.9 + 0.5 * u
+        let eye = v(2.55, std.f32.max(y + 0.34, height(2.55, ez) + 0.26), ez)
         return lens(eye.add(hand(t, 0.018)), v(1.0, y + 0.66, z - 2.1), v(1.25, y + 0.62, z + AXLE_R), 25.0, 4.0)
     }
     if k == 3 {
@@ -706,6 +731,7 @@ priv fn number_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D needs { blood
     c.upload_srgb(mut g)?
 }
 
+/// Music only: son/mixer.sh adds the recorded sound effects.
 priv fn soundtrack() -> audio.Buffer {
     let dur = bloodshot.ms(40000)
     let score = audio.Score.new(audio.Groove.straight(120.0).with_humanize_ms(5.0), audio.Key.d_phrygian(), dur)
@@ -727,48 +753,11 @@ priv fn soundtrack() -> audio.Buffer {
     let music = score.bounce_raw(audio.KitBank.empty())
     let track = audio.sfx.Track.new(dur, 48000u32)
     track.mix_buffer(music, 0, -4.0)
-    engine(mut track)
     track.master_clean(-15.5, -1.6)
 }
 
 /// Front wheels touch down 26 m past the lip, at 60% speed.
 priv const LANDING_MS: u64 = 22250
-
-/// Diesel: a firing-order pulse train through a soft clip, plus tyres hissing on sand.
-priv fn engine(mut tr: audio.sfx.Track) {
-    let sr: f32 = 48000.0
-    let frames = tr.frames()
-    let hum = audio.Buffer.silent(48000u32, frames)
-    let phase: f32 = 0.0
-    let low: f32 = 0.0
-    let band: f32 = 0.0
-    let noise: u32 = 58u32
-    for i in 0..frames {
-        let t = i.to_f32() / sr
-        let k = shot_at(t)
-        let into = t - SHOTS[k].start
-        let gain: f32 = if k == 0 { 0.02 + 0.13 * smooth(1.5, 6.5, t) } else if k == 1 { 0.62 } else if k == 2 { 0.85 }
-            else if k == 3 { 0.60 } else if k == 4 { 0.70 } else { 0.42 * (1.0 - smooth(1.0, 9.0, into)) }
-        // Unloaded wheels let the revs climb while the truck is airborne.
-        let flying: f32 = if k == 3 { smooth(20.8, 21.2, t) * (1.0 - smooth(22.2, 22.4, t)) } else { 0.0 }
-        let hz = 78.0 + 7.0 * std.f32.sin(t * 0.9) + 4.0 * std.f32.sin(t * 2.3 + 1.0) + 34.0 * flying
-        phase += hz / sr
-        if phase >= 1.0 { phase -= 1.0 }
-        let fire = std.f32.exp(-7.0 * phase) - 0.142
-        let sub = std.f32.sin(phase * 2.0 * std.f32.PI)
-        noise = noise.wrapping_mul(1664525u32).wrapping_add(1013904223u32)
-        let white = (noise >> 8u32).to_f32() / 8388608.0 - 1.0
-        low += 0.22 * (white - low)
-        band += 0.035 * (low - band)
-        let hiss = (low - band) * 0.42 * (1.0 - flying)
-        let raw = fire * 1.7 + sub * 0.55 + white * fire * 0.35
-        let x = (raw / (1.0 + std.f32.abs(raw)) * 0.30 + hiss * 0.34) * gain
-        let edge = smooth(0.0, 0.03, into) * (1.0 - smooth(38.2, 39.8, t))
-        hum.samples[i * 2] = x * edge
-        hum.samples[i * 2 + 1] = x * edge
-    }
-    tr.mix_buffer(hum, 0, 0.0)
-}
 
 priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     needs { std.sys.Fs, bloodshot.TextHost, std.tasks.Tasks } fails { bloodshot.Error } {
