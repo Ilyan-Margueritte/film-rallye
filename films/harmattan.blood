@@ -7,8 +7,8 @@ priv const FPS: u64 = 24
 priv const FRAME_NS: u64 = 41666667
 priv const SPEED: f32 = 24.0
 priv const WHEEL_R: f32 = 0.62
-priv const AXLE_F: f32 = 1.95
-priv const AXLE_R: f32 = -1.95
+priv const AXLE_F: f32 = 1.65
+priv const AXLE_R: f32 = -1.65
 priv const TRACK_X: f32 = 1.06
 priv const JUMP_Z: f32 = 1500.0
 priv const JUMP_RUN: f32 = 16.0
@@ -216,200 +216,25 @@ priv fn wheel(p: Pose, side: f32, axle: f32) -> bloodshot.Transform3D {
 
 // ---------------------------------------------------------------- truck model
 
-/// Extrude a (z, y) side profile across the truck, centred on x = cx.
-priv fn slab(mut m: bloodshot.Mesh3D, profile: [bloodshot.Point2], cx: f32, width: f32, bevel: f32) {
-    let holes: Vec<Vec<bloodshot.Point2>> = []
-    let part = bloodshot.Mesh3D.extrude_polygon(profile, holes.view_of(), bloodshot.ExtrudeOptions { depth: width, bevel, bevel_segments: 4u32 })
-    m.push_mesh(part, bloodshot.Transform3D { x: v(0.0, 0.0, 1.0), y: v(0.0, 1.0, 0.0), z: v(-1.0, 0.0, 0.0), origin: v(cx, 0.0, 0.0) })
-}
-priv fn q(z: f32, y: f32) -> bloodshot.Point2 { bloodshot.Point2 { x: z, y } }
-priv fn block(mut m: bloodshot.Mesh3D, c: bloodshot.V3, size: bloodshot.V3, r: f32) {
-    m.push_beveled_box(size, r, 4, bloodshot.Transform3D.at(c))
-}
 priv fn pipe(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, r: f32) {
     m.push_tube(a, b, bloodshot.TubeOptions { r0: r, r1: r, segments: 20 })
 }
 
-priv fn paintwork() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    // Lower cab, then a raked upper cab leaving a frame around the glass.
-    slab(mut m, [q(1.02, 1.05), q(3.10, 1.05), q(3.22, 1.22), q(3.16, 2.02), q(1.02, 2.02)], 0.0, 2.44, 0.05)
-    slab(mut m, [q(1.02, 2.00), q(3.15, 2.00), q(2.78, 2.98), q(2.62, 3.08), q(1.02, 3.08)], 0.0, 2.30, 0.07)
-    // Wheel arches in front, cargo box sides behind.
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.24 } else { 1.24 }
-        slab(mut m, [q(1.10, 1.10), q(1.24, 1.42), q(2.66, 1.42), q(2.86, 1.10), q(2.98, 1.10), q(2.76, 1.52), q(1.14, 1.52), q(0.98, 1.10)], x, 0.20, 0.02)
-    }
-    block(mut m, v(0.0, 1.98, -1.42), v(2.42, 1.30, 4.36), 0.06)
-    // Roof scoop.
-    slab(mut m, [q(1.20, 3.05), q(2.20, 3.05), q(2.05, 3.26), q(1.30, 3.30)], 0.0, 1.10, 0.05)
-    m
-}
-
-priv fn accents() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.215 } else { 1.215 }
-        slab(mut m, [q(-3.40, 1.50), q(-0.30, 1.50), q(0.62, 2.30), q(-0.10, 2.30), q(-0.78, 1.72), q(-3.40, 1.72)], x, 0.016, 0.003)
-        slab(mut m, [q(1.20, 1.60), q(3.02, 1.60), q(3.00, 1.76), q(1.20, 1.76)], if s == 0 { -1.224 } else { 1.224 }, 0.012, 0.002)
-    }
-    block(mut m, v(0.0, 0.92, 3.36), v(2.30, 0.10, 0.14), 0.03)
-    for s in 0..2 { block(mut m, v(if s == 0 { -0.86 } else { 0.86 }, 0.78, 3.42), v(0.10, 0.20, 0.10), 0.03) }
-    m
-}
-
-priv fn darkwork() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.0 } else { 1.0 }
-        block(mut m, v(x * 0.46, 0.98, -0.20), v(0.12, 0.26, 6.60), 0.02)
-        // Side steps, tanks, mud flaps, mirrors.
-        block(mut m, v(x * 1.12, 0.86, 0.02), v(0.42, 0.46, 1.70), 0.07)
-        block(mut m, v(x * 1.06, 0.66, -2.92), v(0.52, 0.62, 0.025), 0.01)
-        block(mut m, v(x * 1.45, 2.46, 2.94), v(0.10, 0.52, 0.20), 0.04)
-        pipe(mut m, v(x * 1.14, 2.66, 2.80), v(x * 1.43, 2.60, 2.92), 0.018)
-        pipe(mut m, v(x * 1.14, 2.26, 2.92), v(x * 1.43, 2.30, 2.94), 0.018)
-        // Rear arches and door gaps.
-        slab(mut m, [q(-2.86, 1.12), q(-2.66, 1.40), q(-1.24, 1.40), q(-1.04, 1.12), q(-0.96, 1.12), q(-1.18, 1.48), q(-2.72, 1.48), q(-2.96, 1.12)], x * 1.18, 0.24, 0.015)
-        block(mut m, v(x * 1.2215, 1.58, 1.24), v(0.004, 0.92, 0.012), 0.001)
-        block(mut m, v(x * 1.232, 1.92, 1.42), v(0.03, 0.035, 0.20), 0.01)
-        // Shock towers and axle ends.
-        for a in 0..2 {
-            let z: f32 = if a == 0 { AXLE_F } else { AXLE_R }
-            pipe(mut m, v(x * 0.62, 0.62, z + 0.18), v(x * 0.56, 1.36, z + 0.05), 0.055)
-            pipe(mut m, v(x * 0.62, 0.62, z - 0.18), v(x * 0.56, 1.36, z - 0.05), 0.055)
-        }
-    }
-    pipe(mut m, v(-0.95, 0.60, AXLE_F), v(0.95, 0.60, AXLE_F), 0.085)
-    pipe(mut m, v(-0.95, 0.60, AXLE_R), v(0.95, 0.60, AXLE_R), 0.095)
-    m.push_mesh(bloodshot.Mesh3D.sphere(0.22, 2), bloodshot.Transform3D.at(v(0.12, 0.60, AXLE_F)))
-    m.push_mesh(bloodshot.Mesh3D.sphere(0.24, 2), bloodshot.Transform3D.at(v(0.0, 0.60, AXLE_R)))
-    // Grille: recess and slats. Bumper and skid plate.
-    block(mut m, v(0.0, 1.66, 3.185), v(1.50, 0.46, 0.05), 0.015)
-    for i in 0..6 { block(mut m, v(0.0, 1.48 + 0.072 * i.to_f32(), 3.215), v(1.44, 0.022, 0.05), 0.008) }
-    block(mut m, v(0.0, 1.06, 3.24), v(2.36, 0.24, 0.26), 0.06)
-    slab(mut m, [q(2.72, 0.66), q(3.30, 0.94), q(3.28, 0.98), q(2.70, 0.70)], 0.0, 1.30, 0.01)
-    // Roof light bar, snorkel, spare rack.
-    block(mut m, v(0.0, 3.16, 2.52), v(2.02, 0.05, 0.09), 0.015)
-    pipe(mut m, v(1.20, 1.90, 0.92), v(1.20, 3.24, 0.92), 0.075)
-    block(mut m, v(1.20, 3.30, 0.95), v(0.19, 0.20, 0.24), 0.05)
-    // Panel seams on the box, straps over the canvas, door seams.
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.2115 } else { 1.2115 }
-        for i in 0..4 { block(mut m, v(x, 1.98, -2.72 + 0.88 * i.to_f32()), v(0.006, 1.20, 0.010), 0.001) }
-        for i in 0..6 { block(mut m, v(x * 1.003, 2.58, -3.42 + 0.80 * i.to_f32()), v(0.014, 0.20, 0.035), 0.003) }
-        block(mut m, v(x * 1.0085, 1.58, 2.72), v(0.004, 0.92, 0.012), 0.001)
-        block(mut m, v(x * 1.0085, 1.14, 1.98), v(0.004, 0.012, 1.48), 0.001)
-    }
-    // Bull bar, powder-coated.
-    pipe(mut m, v(-0.72, 0.98, 3.42), v(-0.72, 1.44, 3.40), 0.030)
-    pipe(mut m, v(0.72, 0.98, 3.42), v(0.72, 1.44, 3.40), 0.030)
-    pipe(mut m, v(-0.72, 1.44, 3.40), v(0.72, 1.44, 3.40), 0.030)
-    // Wipers and whip aerials.
-    pipe(mut m, v(-0.70, 2.10, 3.145), v(-0.10, 2.36, 3.045), 0.010)
-    pipe(mut m, v(0.15, 2.10, 3.145), v(0.75, 2.36, 3.045), 0.010)
-    pipe(mut m, v(-0.95, 3.06, 1.20), v(-0.99, 4.55, 0.86), 0.006)
-    m
-}
-
-priv fn glasswork() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    // Windscreen lies just proud of the raked face; side glass follows the same rake.
-    slab(mut m, [q(3.128, 2.08), q(3.142, 2.085), q(2.822, 2.93), q(2.808, 2.925)], 0.0, 2.02, 0.003)
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.152 } else { 1.152 }
-        slab(mut m, [q(1.34, 2.10), q(2.94, 2.10), q(2.66, 2.86), q(1.34, 2.86)], x, 0.012, 0.004)
-    }
-    m
-}
-
-priv fn metalwork() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    // Exhaust, box rails and latches.
-    pipe(mut m, v(-1.21, 0.72, 0.86), v(-1.30, 0.70, 0.40), 0.06)
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.225 } else { 1.225 }
-        for i in 0..5 { block(mut m, v(x, 1.44, -3.30 + 0.92 * i.to_f32()), v(0.03, 0.12, 0.06), 0.01) }
-    }
-    // Rivet rows along the box edges.
-    for s in 0..2 {
-        let x: f32 = if s == 0 { -1.212 } else { 1.212 }
-        for i in 0..44 {
-            let z = -3.52 + 0.0975 * i.to_f32()
-            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 0), bloodshot.Transform3D.at(v(x, 2.50, z)))
-            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 0), bloodshot.Transform3D.at(v(x, 1.385, z)))
-        }
-    }
-    // Lamp bezels.
-    for i in 0..6 {
-        let x = -0.85 + 0.34 * i.to_f32()
-        pipe(mut m, v(x, 3.30, 2.46), v(x, 3.30, 2.585), 0.118)
-    }
-    for s in 0..2 { pipe(mut m, v(if s == 0 { -0.96 } else { 0.96 }, 1.62, 3.10), v(if s == 0 { -0.96 } else { 0.96 }, 1.62, 3.215), 0.135) }
-    m
-}
-
+/// Lamp glasses, just proud of the modelled reflectors.
 priv fn lamps() -> bloodshot.Mesh3D {
     let m = bloodshot.Mesh3D {}
     for i in 0..6 {
-        let x = -0.85 + 0.34 * i.to_f32()
-        pipe(mut m, v(x, 3.30, 2.58), v(x, 3.30, 2.592), 0.100)
+        let x = -0.686 + 0.2752 * i.to_f32()
+        pipe(mut m, v(x, 3.36, 2.022), v(x, 3.36, 2.036), 0.092)
     }
-    for s in 0..2 { pipe(mut m, v(if s == 0 { -0.96 } else { 0.96 }, 1.62, 3.21), v(if s == 0 { -0.96 } else { 0.96 }, 1.62, 3.223), 0.115) }
+    for s in 0..2 { pipe(mut m, v(if s == 0 { -0.87 } else { 0.87 }, 1.673, 2.735), v(if s == 0 { -0.87 } else { 0.87 }, 1.673, 2.749), 0.085) }
     m
 }
 
-/// A laced canvas roof over the cargo box: ribs show through as shallow swells.
-priv fn canvas() -> bloodshot.Mesh3D {
-    let m = bloodshot.Mesh3D {}
-    let nu: u64 = 40
-    let nv: u64 = 88
-    for j in 0..(nv + 1) {
-        let b = j.to_f32() / nv.to_f32()
-        let z = -3.60 + 4.36 * b
-        let rib = std.f32.abs(std.f32.sin(b * std.f32.PI * 5.0))
-        for i in 0..(nu + 1) {
-            let a = -1.0 + 2.0 * i.to_f32() / nu.to_f32()
-            let edge = 1.0 - a * a * a * a
-            let y = 2.62 + 0.56 * edge - 0.045 * rib * edge
-            m.vertex(v(1.20 * a, y, z), v(0.0, 1.0, 0.0), a, b * 2.0)
-        }
-    }
-    let row = nu + 1
-    for j in 0..nv {
-        for i in 0..nu {
-            let a = j * row + i
-            m.triangle(a, a + row, a + 1)
-            m.triangle(a + 1, a + row, a + row + 1)
-        }
-    }
-    // Closed ends, so no light leaks through the box.
-    let shell = m.creased_normals(50.0).solidified(0.012, 0.0)
-    block(mut shell, v(0.0, 2.72, -3.57), v(2.30, 0.50, 0.03), 0.01)
-    block(mut shell, v(0.0, 2.72, 0.73), v(2.30, 0.50, 0.03), 0.01)
-    // Gables: close the arch above the boards.
-    for e in 0..2 {
-        let gable = bloodshot.Mesh3D {}
-        let z: f32 = if e == 0 { -3.60 } else { 0.76 }
-        let n = v(0.0, 0.0, if e == 0 { -1.0 } else { 1.0 })
-        for i in 0..(nu + 1) {
-            let a = -1.0 + 2.0 * i.to_f32() / nu.to_f32()
-            gable.vertex(v(1.20 * a, 2.47, z), n, a, 0.0)
-            gable.vertex(v(1.20 * a, 2.62 + 0.56 * (1.0 - a * a * a * a), z), n, a, 0.3)
-        }
-        for i in 0..nu {
-            let b = i * 2
-            if e == 0 {
-                gable.triangle(b, b + 1, b + 2)
-                gable.triangle(b + 2, b + 1, b + 3)
-            } else {
-                gable.triangle(b, b + 2, b + 1)
-                gable.triangle(b + 2, b + 3, b + 1)
-            }
-        }
-        shell.push_mesh(gable, bloodshot.Transform3D {})
-    }
-    shell
+/// The modelled body came out foreshortened: stretch its length until both hubs meet the axles.
+priv fn body_fit(world: bloodshot.Transform3D) -> bloodshot.Transform3D {
+    let kz = (AXLE_F - AXLE_R) / 0.553
+    bloodshot.Transform3D { x: v(4.6, 0.0, 0.0), y: v(0.0, 4.7, 0.0), z: v(0.0, 0.0, kz), origin: v(0.0, 0.272 * 4.7 + WHEEL_R, 0.0045 * kz) }.compose(world)
 }
 
 priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
@@ -536,9 +361,8 @@ priv fn flying_sand(k: u64, t: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
 // ---------------------------------------------------------------- rig
 
 priv struct Truck {
-    priv paint: bloodshot.MeshId, priv accent: bloodshot.MeshId, priv dark: bloodshot.MeshId
-    priv glass: bloodshot.MeshId, priv metal: bloodshot.MeshId, priv lamp: bloodshot.MeshId
-    priv canvas: bloodshot.MeshId, priv hub: bloodshot.MeshId, priv wheel: Vec<bloodshot.GlbInstance3D>
+    priv shell: Vec<bloodshot.GlbInstance3D>, priv lamp: bloodshot.MeshId
+    priv hub: bloodshot.MeshId, priv wheel: Vec<bloodshot.GlbInstance3D>
     priv plate_r: bloodshot.MeshId, priv plate_l: bloodshot.MeshId, priv number: bloodshot.Map3D
 }
 
@@ -595,9 +419,9 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
     }
     if k == 2 {
         // The bank beside the track can rise above the hub: never let the lens go under the sand.
-        let ez = z - 4.9 + 0.5 * u
+        let ez = z - 4.6 + 0.5 * u
         let eye = v(2.55, std.f32.max(y + 0.34, height(2.55, ez) + 0.26), ez)
-        return lens(eye.add(hand(t, 0.018)), v(1.0, y + 0.66, z - 2.1), v(1.25, y + 0.62, z + AXLE_R), 25.0, 4.0)
+        return lens(eye.add(hand(t, 0.018)), v(1.0, y + 0.66, z - 1.8), v(1.25, y + 0.62, z + AXLE_R), 25.0, 4.0)
     }
     if k == 3 {
         let ez = JUMP_Z + 21.0
@@ -628,19 +452,11 @@ priv fn dusty(top: f32, grime: f32, base: f32) -> bloodshot.Weathering {
 
 priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
     let base = a.body.origin.y + 0.5
-    put(mut s, r.paint, a.body, b.body, bloodshot.Material3D {
-        albedo: v(0.012, 0.092, 0.108), roughness: 0.42, clearcoat: 0.75, coat_roughness: 0.16, weather: dusty(0.45, 0.62, base)
-    })
-    put(mut s, r.accent, a.body, b.body, bloodshot.Material3D {
-        albedo: v(0.78, 0.19, 0.022), roughness: 0.44, clearcoat: 0.55, coat_roughness: 0.2, weather: dusty(0.35, 0.5, base)
-    })
-    put(mut s, r.dark, a.body, b.body, bloodshot.Material3D { albedo: v(0.022, 0.022, 0.024), roughness: 0.62, weather: dusty(0.6, 0.55, base) })
-    put(mut s, r.glass, a.body, b.body, bloodshot.Material3D { albedo: v(0.008, 0.010, 0.012), roughness: 0.05, base_ior: 1.52, weather: dusty(0.12, 0.0, base) })
-    put(mut s, r.metal, a.body, b.body, bloodshot.Material3D { albedo: v(0.52, 0.51, 0.49), metallic: 1.0, roughness: 0.36, weather: dusty(0.4, 0.4, base) })
+    for piece in r.shell {
+        let fit = body_fit(piece.world)
+        put(mut s, piece.part.mesh, a.body.compose(fit), b.body.compose(fit), bloodshot.Material3D { weather: dusty(0.35, 0.35, base), ..piece.part.material })
+    }
     put(mut s, r.lamp, a.body, b.body, bloodshot.Material3D { albedo: v(0.8, 0.8, 0.8), roughness: 0.2, emission: v(26.0, 21.0, 14.0) })
-    put(mut s, r.canvas, a.body, b.body, bloodshot.Material3D {
-        albedo: v(0.40, 0.31, 0.20), roughness: 0.9, diffuse_roughness: 0.7, fuzz_weight: 0.08, weather: dusty(0.5, 0.0, base)
-    })
     let number = bloodshot.Material3D { albedo: v(0.86, 0.86, 0.86), albedo_map: r.number, roughness: 0.5, clearcoat: 0.2, weather: dusty(0.2, 0.3, base) }
     put(mut s, r.plate_r, a.body, b.body, number)
     put(mut s, r.plate_l, a.body, b.body, number)
@@ -652,7 +468,8 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
         for piece in r.wheel {
             let fit = wheel_fit(piece.world)
             put(mut s, piece.part.mesh, open.compose(fit), close.compose(fit), bloodshot.Material3D {
-                weather: bloodshot.Weathering { mottle: 0.25, scale: 5.0, grime_amount: 0.30, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
+                weather: bloodshot.Weathering { mottle: 0.25, scale: 5.0, grime_amount: 0.55, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
+                metallic: 0.45
                 ..piece.part.material
             })
         }
@@ -710,12 +527,6 @@ impl bloodshot.Painter for Desert {
             }
         }
     }
-}
-
-/// Rubbed edges and dirt in the creases, painted per vertex.
-priv fn worn(mut g: bloodshot.Geometry3D, move m: bloodshot.Mesh3D, edge: f32) -> bloodshot.MeshId fails { bloodshot.Error } {
-    let paint = bloodshot.bake_mesh_wear(m, bloodshot.WearOptions { edge_strength: edge, edge_metallic: 0.25, cavity_strength: 0.6, cavity_tint: v(0.5, 0.4, 0.3) })
-    g.painted_mesh(move m, paint.view_of())?
 }
 
 // ---------------------------------------------------------------- build
@@ -854,9 +665,9 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         })
     }
     let truck = Truck {
-        paint: worn(mut g, paintwork(), 0.45)?, accent: worn(mut g, accents(), 0.45)?, dark: g.add(darkwork()), glass: g.add(glasswork())
-        metal: worn(mut g, metalwork(), 0.45)?, lamp: g.add(lamps()), canvas: g.add(canvas()), hub: g.add(hub()), wheel: bloodshot.load_gltf_file(mut g, "../modeles/roue.glb")?
-        plate_r: g.add(plate(1.0, 1.226, -2.35, 2.10, 1.05, 0.79)), plate_l: g.add(plate(-1.0, 1.226, -2.35, 2.10, 1.05, 0.79))
+        shell: bloodshot.load_gltf_file(mut g, "../modeles/camion-film.glb")?, lamp: g.add(lamps())
+        hub: g.add(hub()), wheel: bloodshot.load_gltf_file(mut g, "../modeles/roue.glb")?
+        plate_r: g.add(plate(1.0, 1.292, -1.525, 2.09, 1.0, 0.75)), plate_l: g.add(plate(-1.0, 1.292, -1.525, 2.09, 1.0, 0.75))
         number: number_map(mut g)?
     }
     let rig = Desert {

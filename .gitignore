@@ -1,3 +1,5 @@
 /bloodshot/
 /rendus/
 /.cache-blood/
+/.rendu-*
+/modeles/camion.glb
