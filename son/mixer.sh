@@ -11,8 +11,8 @@ prise() { local fin; fin=$(awk "BEGIN{print $3-$7}")
   G+="[$1:a]atrim=$2:$(awk "BEGIN{print $2+$3}"),asetpts=PTS-STARTPTS,$F,volume=$5dB,afade=t=in:d=$6,afade=t=out:st=$fin:d=$7,$8,adelay=$(awk "BEGIN{printf \"%d\", $4*1000}"):all=1[p$n];"; L+="[p$n]"; n=$((n+1)); }
 CAM=1 PISTE=2 PNEUS=3 SABLE=4 CHOC=5 DEBRIS=6 RESERV=7 VENT=8
 # Vent : ouverture et final
-prise $VENT 5 8 0 -5 1.5 1.5 anull
-prise $VENT 20 11 29 -5 2 2 anull
+prise $VENT 36 8 0 14 0.8 1.5 "highpass=f=70"
+prise $VENT 46 11 29 9 2 1 "highpass=f=70"
 # 1. Camion au loin, qui grossit
 prise $CAM 10.5 5.5 1.2 -7 4.5 0.15 "lowpass=f=1100"
 # 2. Profil : moteur à pleine charge, pneus, cailloux sous le châssis
