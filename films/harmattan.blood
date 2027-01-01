@@ -11,8 +11,8 @@ priv const AXLE_F: f32 = 1.95
 priv const AXLE_R: f32 = -1.95
 priv const TRACK_X: f32 = 1.06
 priv const JUMP_Z: f32 = 1500.0
-priv const JUMP_RUN: f32 = 15.0
-priv const JUMP_H: f32 = 1.5
+priv const JUMP_RUN: f32 = 16.0
+priv const JUMP_H: f32 = 1.15
 priv const SUN_EL: f32 = 13.0
 priv const SUN_AZ: f32 = 62.0
 
@@ -42,9 +42,12 @@ priv fn shot_at(t: f32) -> u64 {
     found
 }
 
-/// Truck position along Z. The jump plays at 60% speed.
+/// Slow motion per shot: the wheel close-up is 8x slow, the jump plays at 60% speed.
+priv fn pace(k: u64) -> f32 { if k == 2 { 0.12 } else if k == 3 { 0.6 } else { 1.0 } }
+
+/// Truck position along Z.
 priv fn travel(k: u64, t: f32) -> f32 {
-    let rate: f32 = if k == 3 { 0.6 } else { 1.0 }
+    let rate = pace(k)
     SHOTS[k].z0 + SPEED * rate * (t - SHOTS[k].start)
 }
 
@@ -243,6 +246,14 @@ priv fn darkwork() -> bloodshot.Mesh3D {
     block(mut m, v(0.0, 3.16, 2.52), v(2.02, 0.05, 0.09), 0.015)
     pipe(mut m, v(1.20, 1.90, 0.92), v(1.20, 3.24, 0.92), 0.075)
     block(mut m, v(1.20, 3.30, 0.95), v(0.19, 0.20, 0.24), 0.05)
+    // Panel seams on the box, straps over the canvas, door seams.
+    for s in 0..2 {
+        let x: f32 = if s == 0 { -1.2115 } else { 1.2115 }
+        for i in 0..4 { block(mut m, v(x, 1.98, -2.72 + 0.88 * i.to_f32()), v(0.006, 1.20, 0.010), 0.001) }
+        for i in 0..6 { block(mut m, v(x * 1.003, 2.58, -3.42 + 0.80 * i.to_f32()), v(0.014, 0.20, 0.035), 0.003) }
+        block(mut m, v(x * 1.0085, 1.58, 2.72), v(0.004, 0.92, 0.012), 0.001)
+        block(mut m, v(x * 1.0085, 1.14, 1.98), v(0.004, 0.012, 1.48), 0.001)
+    }
     // Wipers and whip aerials.
     pipe(mut m, v(-0.70, 2.10, 3.145), v(-0.10, 2.36, 3.045), 0.010)
     pipe(mut m, v(0.15, 2.10, 3.145), v(0.75, 2.36, 3.045), 0.010)
@@ -271,6 +282,15 @@ priv fn metalwork() -> bloodshot.Mesh3D {
     for s in 0..2 {
         let x: f32 = if s == 0 { -1.225 } else { 1.225 }
         for i in 0..5 { block(mut m, v(x, 1.44, -3.30 + 0.92 * i.to_f32()), v(0.03, 0.12, 0.06), 0.01) }
+    }
+    // Rivet rows along the box edges.
+    for s in 0..2 {
+        let x: f32 = if s == 0 { -1.212 } else { 1.212 }
+        for i in 0..44 {
+            let z = -3.52 + 0.0975 * i.to_f32()
+            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 8), bloodshot.Transform3D.at(v(x, 2.50, z)))
+            m.push_mesh(bloodshot.Mesh3D.sphere(0.0085, 8), bloodshot.Transform3D.at(v(x, 1.385, z)))
+        }
     }
     // Lamp bezels.
     for i in 0..6 {
@@ -384,7 +404,7 @@ priv fn dust_puffs(k: u64, t: f32) -> Vec<bloodshot.Puff> {
     let out: Vec<bloodshot.Puff> = []
     let zt = travel(k, t)
     let yt = corridor(zt)
-    let rate: f32 = if k == 3 { 0.6 } else { 1.0 }
+    let rate = pace(k)
     let step: f32 = 1.15
     let first = std.f32.floor((zt - 32.0) / step)
     for i in 0..30 {
@@ -418,6 +438,61 @@ priv fn dust_puffs(k: u64, t: f32) -> Vec<bloodshot.Puff> {
 priv const DUST_LO: bloodshot.V3 = bloodshot.V3 { x: -7.0, y: -1.6, z: -30.0 }
 priv const DUST_HI: bloodshot.V3 = bloodshot.V3 { x: 6.0, y: 5.4, z: 3.0 }
 
+// ---------------------------------------------------------------- grit
+
+priv fn rnd(i: u64, salt: u32) -> f32 {
+    let h = ((i & 0xffffffff).to_u32() ^ salt).wrapping_mul(2654435761u32)
+    let m = (h ^ (h >> 15u32)).wrapping_mul(2246822519u32)
+    ((m ^ (m >> 13u32)) >> 8u32).to_f32() / 16777216.0
+}
+
+/// Gravel scattered around one shot, thinning away from the track.
+priv fn gravel(center_z: f32, salt: u32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..2600 {
+        let side: f32 = if rnd(i, salt) < 0.5 { -1.0 } else { 1.0 }
+        let out = rnd(i, salt + 1u32)
+        let x = side * (1.5 + 22.0 * out * out)
+        let z = center_z + 150.0 * (rnd(i, salt + 2u32) - 0.5)
+        let big = rnd(i, salt + 3u32)
+        let size = 0.008 + 0.055 * big * big * big * big * big
+        m.stone(bloodshot.Stone3D {
+            center: v(x, height(x, z) + size * 0.15, z), radii: v(size, size * 0.62, size * 0.85)
+            yaw: 6.28 * rnd(i, salt + 4u32), seed: i, divisions: if size > 0.02 { 5 } else { 2 }, block: 0.4
+        })
+    }
+    m
+}
+
+/// Sand thrown off the tyres: each grain leaves a wheel once and follows its own arc.
+priv fn flying_sand(k: u64, t: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
+    let c = bloodshot.SphereCloud3D {}
+    let zt = travel(k, t)
+    let step: f32 = 0.022
+    let first = std.f32.floor((zt + AXLE_R - 17.0) / step)
+    for i in 0..1000 {
+        for w in 0..4 {
+            let n = (first + i.to_f32()).to_u64() * 4 + w
+            let ze = (first + i.to_f32()) * step
+            let axle: f32 = if w < 2 { AXLE_R } else { AXLE_F }
+            let side: f32 = if w % 2 == 0 { -1.0 } else { 1.0 }
+            let age = (zt + axle - ze) / SPEED
+            if age <= 0.0 || axle_y(ze) > corridor(ze) + 0.12 { continue }
+            let up = 0.7 + 4.6 * rnd(n, 11u32) * rnd(n, 12u32)
+            let vx = side * (-0.5 + 2.4 * rnd(n, 13u32))
+            let vz = 1.0 + 6.5 * rnd(n, 14u32)
+            let pos = v(side * (TRACK_X - 0.16 + 0.34 * rnd(n, 15u32)) + vx * age, corridor(ze) + 0.06 + up * age - 4.905 * age * age, ze - 0.1 + vz * age)
+            if pos.y < corridor(pos.z) - 0.02 { continue }
+            let e = rnd(n, 16u32)
+            c.push_droplet(bloodshot.Droplet {
+                position: pos, radius: 0.0016 + 0.0085 * e * e * e * e
+                velocity: v(vx, up - 9.81 * age, vz).mul(shutter_s * pace(k))
+            })
+        }
+    }
+    c
+}
+
 // ---------------------------------------------------------------- rig
 
 priv struct Truck {
@@ -430,6 +505,7 @@ priv struct Truck {
 pub struct Desert {
     priv grounds: Vec<bloodshot.MeshId>
     priv sand: bloodshot.Material3D
+    priv stones: Vec<bloodshot.MeshId>
     priv truck: Truck
     priv panel: bloodshot.MeshId
     priv hull: bloodshot.MeshId
@@ -476,8 +552,8 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
         return lens(eye.add(hand(t, 0.035)), v(0.0, y + 1.75, z - 2.6).add(hand(t + 9.0, 0.05)), v(-1.2, y + 1.5, z), 24.0, 2.8)
     }
     if k == 2 {
-        let eye = v(2.75, y + 0.52, z + 3.7 - 0.7 * u)
-        return lens(eye.add(hand(t, 0.018)), v(1.02, y + 0.72, z + 1.55), v(1.25, y + 0.62, z + AXLE_F), 28.0, 2.8)
+        let eye = v(2.55, y + 0.34, z - 4.9 + 0.5 * u)
+        return lens(eye.add(hand(t, 0.018)), v(1.0, y + 0.66, z - 2.1), v(1.25, y + 0.62, z + AXLE_R), 25.0, 4.0)
     }
     if k == 3 {
         let ez = JUMP_Z + 21.0
@@ -489,8 +565,8 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
         return lens(eye.add(hand(t, 0.03)), v(0.35, y + 1.72, z).add(hand(t + 4.0, 0.03)), v(-0.4, y + 1.6, z + 3.2), 38.0, 2.8)
     }
     let e = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.35, y1: 0.0, x2: 0.45, y2: 1.0 }, ui.clamp01(u))
-    let eye = v(-15.0 - 17.0 * e, 4.5 + 15.0 * e, z + 7.0 - 12.0 * e)
-    lens(eye.add(hand(t * 0.5, 0.06)), v(2.0 + 9.0 * e, 1.6 + 1.0 * e, z - 5.0 + 3.0 * e), v(0.0, 1.5, z), 26.0, 8.0)
+    let eye = v(-9.5 - 9.0 * e, 3.6 + 9.5 * e, z - 15.0 - 15.0 * e)
+    lens(eye.add(hand(t * 0.5, 0.06)), v(1.0 + 5.0 * e, 2.4 + 2.4 * e, z + 4.0 + 10.0 * e), v(0.0, 1.5, z), 26.0, 8.0)
 }
 
 priv fn put(mut s: bloodshot.Scene3D, mesh: bloodshot.MeshId, a: bloodshot.Transform3D, b: bloodshot.Transform3D, mat: bloodshot.Material3D) {
@@ -533,7 +609,7 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
             albedo: v(0.030, 0.027, 0.025), roughness: 0.86, diffuse_roughness: 0.6
             weather: bloodshot.Weathering { mottle: 0.5, scale: 5.0, grime_amount: 0.30, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
         })
-        put(mut s, r.rim, open, close, bloodshot.Material3D { albedo: v(0.60, 0.58, 0.54), metallic: 0.85, roughness: 0.42, weather: dusty(0.3, 0.55, base) })
+        put(mut s, r.rim, open, close, bloodshot.Material3D { albedo: v(0.30, 0.29, 0.27), metallic: 0.35, roughness: 0.58, weather: dusty(0.5, 0.7, base) })
     }
 }
 
@@ -547,11 +623,14 @@ impl bloodshot.Painter for Desert {
         view.stack("film", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut w =>
             stage.scene3d.begin_shutter(camera(k, t), camera(k, t1), bloodshot.Trace3D {
                 spp: r.spp, bounces: 5u32, denoise_passes: 2u32, coverage_filter: 0.6
-                exposure: r.exposure, firefly_limit: 10.0
+                exposure: r.exposure * (if k == 1 { 1.4 } else if k == 5 { 1.25 } else { 1.0 }), firefly_limit: 10.0
                 hdri: bloodshot.Environment3D { image: r.sky, linear_filter: true }
                 fog: bloodshot.Fog { density: 0.0006, height_falloff: 0.018, start_m: 12.0, max_opacity: 0.86, color: v(0.62, 0.46, 0.32).mul(r.sun * 0.16), sun_inscatter: 0.25 }
             })
             stage.scene3d.instance(r.grounds[k], bloodshot.Transform3D {}, r.sand)
+            let rock = bloodshot.Material3D { albedo: v(0.30, 0.20, 0.13), roughness: 0.9, diffuse_roughness: 0.6, weather: bloodshot.Weathering { mottle: 0.5, scale: 9.0, top_amount: 0.35, top_color: v(0.55, 0.35, 0.19) } }
+            stage.scene3d.instance(r.stones[k], bloodshot.Transform3D {}, rock)
+            stage.scene3d.sphere_cloud(flying_sand(k, t + stage.shutter_s * 0.5, stage.shutter_s), bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.56, 0.35, 0.19), roughness: 0.9 })
             draw_truck(r.truck, mut stage.scene3d, a, b)
             let sun = toward_sun()
             stage.scene3d.directional(r.panel, sun.mul(-1.0), 0.30, v(1.0, 0.72, 0.46).mul(r.sun))
@@ -583,6 +662,12 @@ impl bloodshot.Painter for Desert {
             }
         }
     }
+}
+
+/// Rubbed edges and dirt in the creases, painted per vertex.
+priv fn worn(mut g: bloodshot.Geometry3D, move m: bloodshot.Mesh3D, edge: f32) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let paint = bloodshot.bake_mesh_wear(m, bloodshot.WearOptions { edge_strength: edge, edge_metallic: 0.25, cavity_strength: 0.6, cavity_tint: v(0.5, 0.4, 0.3) })
+    g.painted_mesh(move m, paint.view_of())?
 }
 
 // ---------------------------------------------------------------- build
@@ -689,9 +774,11 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     needs { std.sys.Fs, bloodshot.TextHost, std.tasks.Tasks } fails { bloodshot.Error } {
     let g = bloodshot.Geometry3D {}
     let grounds: Vec<bloodshot.MeshId> = []
+    let stones: Vec<bloodshot.MeshId> = []
     for k in 0..6 {
-        let mid = if k == 0 { 60.0 } else if k == 3 { JUMP_Z + 10.0 } else { SHOTS[k].z0 + SPEED * 0.5 * (SHOTS[k].end - SHOTS[k].start) }
+        let mid = if k == 0 { 60.0 } else if k == 3 { JUMP_Z + 10.0 } else { SHOTS[k].z0 + SPEED * pace(k) * 0.5 * (SHOTS[k].end - SHOTS[k].start) }
         grounds.push(g.add(terrain(mid)))
+        stones.push(g.add(gravel(if k == 0 { 105.0 } else { mid }, 700u32 + 16u32 * k.to_u32())))
     }
     let options = bloodshot.PhysicalSkyOptions {
         sun_elevation_deg: SUN_EL, sun_azimuth_deg: SUN_AZ, exposure: c.sky, ground_albedo: v(0.42, 0.29, 0.17)
@@ -711,13 +798,13 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         })
     }
     let truck = Truck {
-        paint: g.add(paintwork()), accent: g.add(accents()), dark: g.add(darkwork()), glass: g.add(glasswork())
-        metal: g.add(metalwork()), lamp: g.add(lamps()), canvas: g.add(canvas()), tyre: g.add(tyre()), rim: g.add(rim())
+        paint: worn(mut g, paintwork(), 0.45)?, accent: worn(mut g, accents(), 0.45)?, dark: g.add(darkwork()), glass: g.add(glasswork())
+        metal: worn(mut g, metalwork(), 0.45)?, lamp: g.add(lamps()), canvas: g.add(canvas()), tyre: g.add(tyre()), rim: g.add(rim())
         plate_r: g.add(plate(1.0, 1.226, -2.35, 2.10, 1.05, 0.79)), plate_l: g.add(plate(-1.0, 1.226, -2.35, 2.10, 1.05, 0.79))
         number: number_map(mut g)?
     }
     let rig = Desert {
-        grounds: move grounds, sand: sand_material(mut g)?, truck: move truck
+        grounds: move grounds, stones: move stones, sand: sand_material(mut g)?, truck: move truck
         panel: g.add(bloodshot.Mesh3D.panel()), hull: g.add(move hull), sky, dust: move dust, dust_from: c.dust_from
         sun: c.sun, exposure: c.exposure, spp: c.spp, title_w: bloodshot.exact_advance("HARMATTAN", 54.0, ui.FACE_MEDIUM)
     }
