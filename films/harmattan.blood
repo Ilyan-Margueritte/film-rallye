@@ -472,7 +472,7 @@ priv fn flying_sand(k: u64, t: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
     let first = std.f32.floor((zt + AXLE_R - 17.0) / step)
     for i in 0..1000 {
         for w in 0..4 {
-            let n = (first + i.to_f32()).to_u64() * 4 + w
+            let n = (first + i.to_f32() + 100000.0).to_u64() * 4 + w
             let ze = (first + i.to_f32()) * step
             let axle: f32 = if w < 2 { AXLE_R } else { AXLE_F }
             let side: f32 = if w % 2 == 0 { -1.0 } else { 1.0 }
@@ -775,7 +775,16 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     let g = bloodshot.Geometry3D {}
     let grounds: Vec<bloodshot.MeshId> = []
     let stones: Vec<bloodshot.MeshId> = []
+    // Rendering a range: only its shots need real ground. A full-film check builds them all.
+    let whole = c.dust_to <= c.dust_from
+    let first_shot = shot_at(bloodshot.secs(c.dust_from * FRAME_NS))
+    let last_shot = if whole { first_shot } else { shot_at(bloodshot.secs((c.dust_to - 1) * FRAME_NS)) }
     for k in 0..6 {
+        if !whole && (k < first_shot || k > last_shot) {
+            grounds.push(g.add(bloodshot.Mesh3D.panel()))
+            stones.push(g.add(bloodshot.Mesh3D.panel()))
+            continue
+        }
         let mid = if k == 0 { 60.0 } else if k == 3 { JUMP_Z + 10.0 } else { SHOTS[k].z0 + SPEED * pace(k) * 0.5 * (SHOTS[k].end - SHOTS[k].start) }
         grounds.push(g.add(terrain(mid)))
         stones.push(g.add(gravel(if k == 0 { 105.0 } else { mid }, 700u32 + 16u32 * k.to_u32())))

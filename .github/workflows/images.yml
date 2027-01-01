@@ -2,48 +2,57 @@ name: images
 on:
   workflow_dispatch:
     inputs:
-      images: { description: "Images à rendre", default: "110 230 370 480 640 860" }
-      taille: { default: "640x360" }
-      reglages: { default: "--set spp=24" }
+      images: { description: "Liste JSON d'images", default: "[130,200,350,400,520,650,790,900]" }
+      taille: { default: "1280x720" }
+      reglages: { default: "--set spp=64" }
 permissions:
   contents: write
+env:
+  BLOODSHOT_SHA: b3410cf13dd76f8be7ca1764714662fd9fe2e0d2
 jobs:
-  images:
+  compilation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
-        with: { repository: anomalyco/bloodshot, ref: b3410cf13dd76f8be7ca1764714662fd9fe2e0d2, path: bloodshot }
+        with: { repository: anomalyco/bloodshot, ref: "${{ env.BLOODSHOT_SHA }}", path: bloodshot }
       - run: bash .github/setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
-      - name: Compilation
-        working-directory: bloodshot
+      - working-directory: bloodshot
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p -m 700 "$RUNNER_TEMP/cache"; export BLOOD_CACHE_DIR="$RUNNER_TEMP/cache"
           cp ../films/*.blood src/examples/flagship/
           ./scripts/bloodshot setup
           ./scripts/bloodshot build harmattan
-      - name: Images
+      - uses: actions/cache/save@v4
+        with: { path: bloodshot/target/harmattan, key: "film-${{ github.run_id }}" }
+  image:
+    needs: compilation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { f: "${{ fromJSON(inputs.images) }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: anomalyco/bloodshot, ref: "${{ env.BLOODSHOT_SHA }}", path: bloodshot }
+      - run: bash .github/setup.sh > setup.log 2>&1 || { tail -30 setup.log; exit 1; }
+      - uses: actions/cache/restore@v4
+        with: { path: bloodshot/target/harmattan, key: "film-${{ github.run_id }}", fail-on-cache-miss: true }
+      - name: Image
         working-directory: bloodshot
-        env: { BLOODSHOT_TRACE: cpu, IMAGES: "${{ inputs.images }}", TAILLE: "${{ inputs.taille }}", REGLAGES: "${{ inputs.reglages }}" }
+        env: { BLOODSHOT_TRACE: cpu, F: "${{ matrix.f }}", TAILLE: "${{ inputs.taille }}", REGLAGES: "${{ inputs.reglages }}" }
         run: |
-          mkdir -p target/images
-          for f in $IMAGES; do
-            echo "== image $f"
-            time ./target/harmattan --size "$TAILLE" --scale 1 --stills target/images --at "f$f" --set dust_from=$f --set dust_to=$((f+1)) $REGLAGES
-          done
-      # Pas d'artifact : le quota de stockage Actions du compte est plein.
+          nproc
+          (while sleep 5; do echo "memoire utilisee (Mo): $(free -m | awk 'NR==2{print $3"/"$2}')"; done) & M=$!
+          time ./target/harmattan --size "$TAILLE" --scale 1 --stills target/images --at "f$F" --set dust_from=$F --set dust_to=$((F+1)) $REGLAGES
+          kill $M
       - name: Envoi dans le dépôt
-        if: always()
         run: |
-          ls bloodshot/target/images/*.png
-          d="images-test/essai-${{ github.run_number }}"
-          mkdir -p "$d" && cp bloodshot/target/images/*.png "$d/"
-          { echo "# Images test, essai ${{ github.run_number }}"; echo
-            for f in $(ls "$d" | sort -V); do case "$f" in *.png) n=${f#f}; n=${n%.png}; echo "**Image $n** ($((n/24)) s)"; echo; echo "![$f]($f)"; echo;; esac; done
-          } > "$d/README.md"
+          d="images-test/essai-${{ github.run_number }}"; mkdir -p "$d"; cp bloodshot/target/images/*.png "$d/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$d" && git commit -qm "Images test, essai ${{ github.run_number }}"
-          git pull -q --rebase && git push -q
+          git add "$d" && git commit -qm "Essai ${{ github.run_number }}, image ${{ matrix.f }}"
+          for i in $(seq 1 12); do git pull -q --rebase && git push -q && exit 0; sleep $((RANDOM % 8 + 2)); done; exit 1
