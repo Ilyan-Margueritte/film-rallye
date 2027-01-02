@@ -38,7 +38,7 @@ priv const SHOTS: [Shot; 7] = [
     Shot { start: 17.5, end: 23.0, z0: 1452.0 }
     Shot { start: 23.0, end: 30.0, z0: 2000.0 }
     Shot { start: 30.0, end: 40.0, z0: 2600.0 }
-    Shot { start: 40.0, end: 45.0, z0: 3273.0 }
+    Shot { start: 40.0, end: 45.0, z0: 3270.0 }
 ]
 
 priv fn shot_at(t: f32) -> u64 {
@@ -48,7 +48,7 @@ priv fn shot_at(t: f32) -> u64 {
 }
 
 /// Slow motion per shot: the wheel close-up is 8x slow, the jump plays at 60% speed.
-priv fn pace(k: u64) -> f32 { if k == 2 { 0.12 } else if k == 3 { 0.6 } else if k == WADI { 0.45 } else { 1.0 } }
+priv fn pace(k: u64) -> f32 { if k == 2 { 0.12 } else if k == 3 { 0.6 } else if k == WADI { 0.42 } else { 1.0 } }
 
 /// Truck position along Z.
 priv fn travel(k: u64, t: f32) -> f32 {
@@ -447,8 +447,8 @@ priv fn jet(zt: f32, w: u64, ze: f32, fan: f32, slack: f32) -> Option<Jet> {
     if age <= 0.0 || age > 1.3 || corridor(ze) > WATER_Y - 0.03 { return .None }
     // Neighbouring parcels share their speed, so the sheet tears into fingers instead of a cloud.
     let n = bloodshot.Noise { seed: 201u32 + w.to_u32() }
-    let gust = ui.clamp01(0.62 + 0.55 * n.fbm2(ze / 0.55, fan * 2.6, 3u32) + 0.30 * n.fbm2(ze / 0.10, fan * 9.0, 2u32))
-    let speed = (if w < 2 { 5.2 } else { 8.4 }) * gust * slack
+    let gust = ui.clamp01(0.60 + 0.65 * n.fbm2(ze / 0.55, fan * 2.6, 3u32) + 0.30 * n.fbm2(ze / 0.10, fan * 9.0, 2u32))
+    let speed = (if w < 2 { 7.0 } else { 11.0 }) * gust * slack
     let a = 0.18 + 1.02 * fan
     let launch = v(side * speed * std.f32.cos(a), speed * std.f32.sin(a), 2.0 + 5.5 * gust)
     let drag = (1.0 - std.f32.exp(-0.9 * age)) / 0.9
@@ -463,14 +463,14 @@ priv fn spray_drops(zt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
     for i in 0..1650 {
         let ze = (first + i.to_f32()) * 0.02
         for w in 0..4 {
-            for f in 0..44 {
-                let id = ((first + i.to_f32()).to_u64() * 4 + w) * 44 + f
-                let fan = (f.to_f32() + rnd(id, 31u32)) / 44.0
+            for f in 0..64 {
+                let id = ((first + i.to_f32()).to_u64() * 4 + w) * 64 + f
+                let fan = (f.to_f32() + rnd(id, 31u32)) / 64.0
                 if jet(zt, w, ze + 0.02 * rnd(id, 32u32), fan, 0.86 + 0.28 * rnd(id, 33u32)) is .Some(j) {
                     let e = rnd(id, 34u32)
                     let loose = 0.05 + 0.25 * j.age
                     let off = v(rnd(id, 35u32) - 0.5, rnd(id, 36u32) - 0.5, rnd(id, 37u32) - 0.5).mul(loose)
-                    c.push_droplet(bloodshot.Droplet { position: j.at.add(off), radius: 0.0018 + 0.012 * e * e * e * e * e, velocity: j.vel.mul(shutter_s * pace(WADI)), stretch: 1.0 + 0.8 * rnd(id, 38u32) })
+                    c.push_droplet(bloodshot.Droplet { position: j.at.add(off), radius: 0.0020 + 0.015 * e * e * e * e * e, velocity: j.vel.mul(shutter_s * pace(WADI)), stretch: 1.0 + 0.8 * rnd(id, 38u32) })
                 }
             }
         }
@@ -499,8 +499,8 @@ priv fn spray_puffs(zt: f32) -> Vec<bloodshot.Puff> {
     out
 }
 
-priv const SPRAY_LO: bloodshot.V3 = bloodshot.V3 { x: -7.5, y: -0.4, z: -12.0 }
-priv const SPRAY_HI: bloodshot.V3 = bloodshot.V3 { x: 7.5, y: 4.4, z: 7.5 }
+priv const SPRAY_LO: bloodshot.V3 = bloodshot.V3 { x: -9.5, y: -0.4, z: -13.0 }
+priv const SPRAY_HI: bloodshot.V3 = bloodshot.V3 { x: 9.5, y: 5.6, z: 4.5 }
 
 /// A tuft of curved blades rooted at the origin. Lean is 0 for reeds, 1 for loose grass.
 priv fn tuft(mut g: bloodshot.Geometry3D, seed: u64, blades: u64, tall: f32, lean: f32) -> bloodshot.MeshId fails { bloodshot.Error } {
@@ -544,7 +544,7 @@ priv fn tuft(mut g: bloodshot.Geometry3D, seed: u64, blades: u64, tall: f32, lea
 /// Everything that only exists around the ford.
 priv struct Oasis {
     priv tufts: Vec<bloodshot.MeshId>
-    priv palm: Vec<bloodshot.GlbInstance3D>, priv bush: Vec<bloodshot.GlbInstance3D>
+    priv palm: Vec<bloodshot.GlbInstance3D>
     priv water: Vec<bloodshot.MeshId>, priv spray: bloodshot.MeshId
 }
 
@@ -565,6 +565,8 @@ priv fn draw_oasis(o: Oasis, mut s: bloodshot.Scene3D, zt: f32, shutter_s: f32, 
         let far: f32 = if rnd(i, 61u32) < 0.72 { -1.0 } else { 1.0 }
         let spread = rnd(i, 62u32)
         let x = (if rnd(i, 63u32) < 0.5 { -1.0 } else { 1.0 }) * (2.9 + 34.0 * spread * spread)
+        // Nothing grows in front of the lens.
+        if far > 0.0 && x > -5.0 && x < 11.0 { continue }
         let reed = rnd(i, 64u32) < 0.35
         // Clumps: most tufts crowd around a few spots along the bank.
         let clump = bloodshot.Noise { seed: 77u32 }.fbm2(x / 3.1, far * 4.0, 2u32)
@@ -582,10 +584,6 @@ priv fn draw_oasis(o: Oasis, mut s: bloodshot.Scene3D, zt: f32, shutter_s: f32, 
     plant(mut s, o.palm, 17.0, -14.5, 9.2, 5.0)
     plant(mut s, o.palm, -19.0, -21.0, 8.8, 1.2)
     plant(mut s, o.palm, 29.0, -23.0, 8.0, 2.9)
-    for i in 0..22 {
-        let x = (if rnd(i, 71u32) < 0.5 { -1.0 } else { 1.0 }) * (4.2 + 30.0 * rnd(i, 72u32))
-        plant(mut s, o.bush, x, -11.5 - 11.0 * rnd(i, 73u32), 1.1 + 1.5 * rnd(i, 74u32), 6.28 * rnd(i, 75u32))
-    }
 }
 
 // ---------------------------------------------------------------- rig
@@ -664,8 +662,10 @@ priv fn camera(k: u64, t: f32) -> bloodshot.Camera3D {
     }
     if k == WADI {
         // Low over the water, ahead of the truck: the splash opens towards the lens.
-        let eye = v(-4.9 + 0.5 * u, WATER_Y + 0.42 + 0.10 * u, WADI_Z + 10.2)
-        return lens(eye.add(hand(t, 0.014)), v(0.5, 1.45, z), v(-0.8, 1.2, z + 2.6), 24.0, 4.0)
+        // It stays put at the end, so the truck and its water sweep past the lens.
+        let eye = v(4.7 - 0.3 * u, WATER_Y + 0.42 + 0.10 * u, WADI_Z + 10.2)
+        let near = std.f32.min(z, WADI_Z + 4.0)
+        return lens(eye.add(hand(t, 0.014)), v(-0.2, 1.45, near), v(0.8, 1.2, near + 2.6), 24.0, 4.0)
     }
     let e = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.35, y1: 0.0, x2: 0.45, y2: 1.0 }, ui.clamp01(u))
     let eye = v(-9.5 - 9.0 * e, 3.6 + 9.5 * e, z - 15.0 - 15.0 * e)
@@ -858,7 +858,7 @@ priv fn film(c: Settings) -> bloodshot.Scene<Desert>
             let wet = bloodshot.bake_billows(spray_puffs(travel(WADI, t)).view_of(), SPRAY_LO, SPRAY_HI, 0.06, bloodshot.BillowSpec { octaves: 6u32, relief: 0.8, edge: 0.25, wisp: 0.9 })?
             dust.push(bloodshot.Medium3D {
                 phase_back_weight: 0.15, phase_back_g: 0.3, max_steps: 1024u32, max_scatters: 16u32
-                ..wet.medium(mut g, 9.0, v(0.985, 0.975, 0.95), 0.72)?
+                ..wet.medium(mut g, 12.0, v(0.985, 0.975, 0.95), 0.72)?
             })
             continue
         }
@@ -874,11 +874,9 @@ priv fn film(c: Settings) -> bloodshot.Scene<Desert>
     let tufts: Vec<bloodshot.MeshId> = []
     for i in 0..6 { tufts.push(if i < 3 { tuft(mut g, i, 170, 0.75, 1.0)? } else { tuft(mut g, i, 70, 1.9, 0.12)? }) }
     let none: Vec<bloodshot.GlbInstance3D> = []
-    let bare: Vec<bloodshot.GlbInstance3D> = []
     let oasis = Oasis {
         tufts: move tufts, water: move waters, spray: g.add(move mist)
         palm: if ford { bloodshot.load_gltf_file(mut g, "../modeles/palmier.glb")? } else { move none }
-        bush: move bare
     }
     let truck = Truck {
         shell: bloodshot.load_gltf_file(mut g, "../modeles/camion-film.glb")?, lamp: g.add(lamps())

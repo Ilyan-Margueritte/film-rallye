@@ -30,12 +30,12 @@ prise $CAM 16 1.95 20.65 -7 0.1 0.15 "asetrate=57600,aresample=48000"
 prise $CHOC 0 2.2 22.26 1 0.002 1.2 "lowpass=f=2600"
 prise $DEBRIS 0 1.6 22.28 -3 0.002 0.9 "lowpass=f=5000"
 prise $RESERV 9 1.2 22.33 -9 0.01 0.5 anull
-# 5. Oued au ralenti : l'eau arrive à 24,45 s (avant) et 24,77 s (arrière)
+# 5. Oued au ralenti : l'eau arrive à 24,87 s (avant) et 25,20 s (arrière)
 prise $EAU 20 5.3 22.9 16 0.3 0.6 anull
 prise $CAM 14 3 23 -3 0.1 0.25 "asetrate=33600,aresample=48000"
-prise $PLOUF 0 2.1 24.42 5 0.002 0.9 "asetrate=36000,aresample=48000"
-prise $PLOUF 0 2.1 24.74 3 0.002 0.9 "asetrate=31500,aresample=48000"
-prise $SABLE 0.2 2.2 24.6 -1 0.1 0.8 "asetrate=33600,aresample=48000"
+prise $PLOUF 0 2.1 24.84 5 0.002 0.9 "asetrate=36000,aresample=48000"
+prise $PLOUF 0 2.1 25.17 3 0.002 0.9 "asetrate=31500,aresample=48000"
+prise $SABLE 0.2 2.2 25 -1 0.1 0.8 "asetrate=33600,aresample=48000"
 # 6. Face caméra
 prise $CAM 14 7.9 27.4 2 0.25 0.3 anull
 prise $PNEUS 11 7.7 27.4 -8 0.15 0.3 anull

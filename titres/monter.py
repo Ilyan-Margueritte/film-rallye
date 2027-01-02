@@ -13,7 +13,7 @@ BLANC = (246, 238, 226)
 # début, fin, texte, seconde ligne
 TITRES = [(1.4, 5.7, "800 km de dunes", None),
           (7.3, 12.2, "Camion n° 58", "10 tonnes, 1 000 chevaux"),
-          (25.6, 27.7, "Un oued", None),
+          (23.3, 25.3, "Un oued", None),
           (29.6, 34.0, "L'arrivée avant la nuit", None)]
 FIN = 45.45  # un coup de la musique tombe ici
 
