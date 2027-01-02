@@ -5,6 +5,7 @@ on:
       taille: { default: "640x360" }
       reglages: { default: "--set spp=12" }
       nom: { default: "apercu" }
+      lots: { description: "premier et dernier lot (12 images chacun)", default: "0 948" }
 permissions:
   contents: write
 env:
@@ -30,15 +31,9 @@ jobs:
       - uses: actions/cache/save@v4
         with: { path: bloodshot/target/harmattan, key: "film-${{ github.run_id }}" }
       - id: lots
-        run: echo "lots=$(seq 0 12 948 | jq -cs .)" >> "$GITHUB_OUTPUT"
-      - name: Son
-        working-directory: bloodshot
-        run: |
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$TAG" --notes "Rendu en cours" --target "$GITHUB_SHA"
-          time ./target/harmattan --audio-out target/musique.wav
-          bash ../son/mixer.sh target/musique.wav target/son.wav
-          ffmpeg -hide_banner -i target/son.wav -af ebur128=peak=true -f null - 2>&1 | tail -14
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" target/son.wav target/musique.wav
+        env: { LOTS: "${{ inputs.lots }}" }
+        run: read -r a b <<< "$LOTS"; echo "lots=$(seq "$a" 12 "$b" | jq -cs .)" >> "$GITHUB_OUTPUT"
+      - run: gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$TAG" --notes "Images du film, sans titres ni son" --target "$GITHUB_SHA"
   lot:
     needs: compilation
     runs-on: ubuntu-24.04
@@ -64,18 +59,3 @@ jobs:
           n=$(printf 'lot-%04d.mkv' $DE)
           ffmpeg -v error -framerate 24 -start_number $DE -i target/images/f%d.png -c:v libx264 -preset slow -crf 8 -pix_fmt yuv444p "$n"
           for i in 1 2 3 4 5; do gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$n" --clobber && exit 0; sleep $((RANDOM % 15 + 5)); done; exit 1
-  montage:
-    needs: lot
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY"
-          test "$(ls lot-*.mkv | wc -l)" = 80
-          ls lot-*.mkv | sort | sed "s/.*/file '&'/" > liste.txt
-          ffmpeg -v error -f concat -safe 0 -i liste.txt -i son.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:v libx264 -preset slow -crf 16 -c:a aac -b:a 256k -shortest -movflags +faststart harmattan.mp4
-          ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames,duration -of compact harmattan.mp4
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" harmattan.mp4
-          for f in lot-*.mkv; do gh release delete-asset "$TAG" "$f" -R "$GITHUB_REPOSITORY" -y || sleep 5; done
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "Harmattan, ${{ inputs.taille }}, 24 images/s, 40 s"

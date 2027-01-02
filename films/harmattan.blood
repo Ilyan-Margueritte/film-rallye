@@ -612,7 +612,6 @@ pub struct Desert {
     priv sun: f32
     priv exposure: f32
     priv spp: u32
-    priv title_w: f32
 }
 
 priv fn toward_sun() -> bloodshot.V3 {
@@ -704,7 +703,7 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
         for piece in r.wheel {
             let fit = wheel_fit(piece.world)
             put(mut s, piece.part.mesh, open.compose(fit), close.compose(fit), bloodshot.Material3D {
-                weather: bloodshot.Weathering { mottle: 0.25, scale: 5.0, grime_amount: 0.55, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
+                weather: bloodshot.Weathering { mottle: 0.25, scale: 5.0, grime_amount: 0.38, grime_color: v(0.40, 0.26, 0.15), grime_height: 1.4, grime_base_y: a.body.origin.y + 0.1 }
                 metallic: 0.0, roughness: 0.66, metallic_roughness_map: bloodshot.Map3D {}
                 ..piece.part.material
             })
@@ -748,21 +747,6 @@ impl bloodshot.Painter for Desert {
                 bloom_threshold: 1.1, bloom_intensity: 0.05, bloom_radius_px: 26.0, halation_intensity: 0.05
                 vignette: 0.20, grain: 0.018
             })
-            let cw = stage.canvas.w
-            let unit = cw / 960.0
-            let ink = bloodshot.ramp(sample.t_ns, bloodshot.ms(2200), bloodshot.ms(1200)) * (1.0 - bloodshot.ramp(sample.t_ns, bloodshot.ms(5200), bloodshot.ms(900)))
-            let last = bloodshot.ramp(sample.t_ns, bloodshot.ms(35600), bloodshot.ms(1200)) * (1.0 - bloodshot.ramp(sample.t_ns, bloodshot.ms(38600), bloodshot.ms(900)))
-            let shown = std.f32.max(ink, last)
-            if shown > 0.002 {
-                bloodshot.draw_text(mut w, mut stage, "title", "HARMATTAN", bloodshot.TextSpec {
-                    x: (cw - r.title_w * unit) * 0.5, y: 92.0 * unit, size_pt: 54.0 * unit, face: ui.FACE_MEDIUM
-                    ink: ui.Color.srgb(255u8, 246u8, 230u8, shown)
-                })
-            }
-            let black = std.f32.max(1.0 - bloodshot.ramp(sample.t_ns, 0, bloodshot.ms(1100)), bloodshot.ramp(sample.t_ns, bloodshot.ms(38700), bloodshot.ms(1200)))
-            if black > 0.002 && k != WADI {
-                let _ = bloodshot.draw_panel(mut w, "fade", ui.Rect.new(0.0, 0.0, cw, stage.canvas.h), bloodshot.PanelSpec { fill: ui.Color.srgb(0u8, 0u8, 0u8, black) })
-            }
         }
     }
 }
@@ -835,35 +819,7 @@ priv fn number_map(mut g: bloodshot.Geometry3D) -> bloodshot.Map3D needs { blood
     c.upload_srgb(mut g)?
 }
 
-/// Music only: son/mixer.sh adds the recorded sound effects.
-priv fn soundtrack() -> audio.Buffer {
-    let dur = bloodshot.ms(40000)
-    let score = audio.Score.new(audio.Groove.straight(120.0).with_humanize_ms(5.0), audio.Key.d_phrygian(), dur)
-    let kit = audio.Rack.braun_kit().warm(0.7).room(0.5)
-    // Bars are 2 s. The drums wait for the first cut, stop for the jump, return on the landing.
-    score.drums(kit, .Kick, 4u32, 8u32, "x..x..x...x.x...", "9..6..8...6.7...")
-    score.drums(kit, .Rim, 4u32, 8u32, "..x.x..x.x.x..xx", "..4.6..4.5.6..45")
-    score.drums(kit, .Kick, 12u32, 17u32, "x..x..x.x.x.x...", "9..7..9.6.8.7...")
-    score.drums(kit, .Rim, 12u32, 17u32, "..x.x.xx.x.xx.xx", "..5.7.45.6.56.57")
-    score.drums(kit, .Clap, 13u32, 17u32, "....x.......x...", "....7.......7...")
-    score.string_plucks(3u32, 8u32, "1..2..1.4..2..1.", "8..5..6.7..5..4.", 3, 0.35, 0.18, 0.55)
-    score.string_plucks(12u32, 18u32, "1..2.4..5..4.2.1", "8..6.7..8..6.5.6", 3, 0.35, 0.18, 0.62)
-    score.bass(audio.Rack.warm_analog_sub(), 5u32, 8u32, "1.......1...2...", "7.......6...6...", 1, 40.0)
-    score.bass(audio.Rack.warm_analog_sub(), 12u32, 17u32, "1.....1.4...2...", "8.....6.7...7...", 1, 40.0)
-    score.boom(audio.BoomSpec { at_ns: bloodshot.ms(6500), midi: 26.0, vel: 0.9 })
-    score.boom(audio.BoomSpec { at_ns: bloodshot.ms(LANDING_MS), midi: 24.0, vel: 1.0, decay_ms: 1300.0 })
-    score.boom(audio.BoomSpec { at_ns: bloodshot.ms(36000), midi: 26.0, vel: 0.8, decay_ms: 1800.0 })
-    score.space(2.6, 24.0, 0.45, 0.8)
-    let music = score.bounce_raw(audio.KitBank.empty())
-    let track = audio.sfx.Track.new(dur, 48000u32)
-    track.mix_buffer(music, 0, -4.0)
-    track.master_clean(-15.5, -1.6)
-}
-
-/// Front wheels touch down 26 m past the lip, at 60% speed.
-priv const LANDING_MS: u64 = 22250
-
-priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
+priv fn film(c: Settings) -> bloodshot.Scene<Desert>
     needs { std.sys.Fs, bloodshot.TextHost, std.tasks.Tasks } fails { bloodshot.Error } {
     let g = bloodshot.Geometry3D {}
     let grounds: Vec<bloodshot.MeshId> = []
@@ -922,7 +878,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     let oasis = Oasis {
         tufts: move tufts, water: move waters, spray: g.add(move mist)
         palm: if ford { bloodshot.load_gltf_file(mut g, "../modeles/palmier.glb")? } else { move none }
-        bush: if ford { bloodshot.load_gltf_file(mut g, "../modeles/buisson.glb")? } else { move bare }
+        bush: move bare
     }
     let truck = Truck {
         shell: bloodshot.load_gltf_file(mut g, "../modeles/camion-film.glb")?, lamp: g.add(lamps())
@@ -933,7 +889,7 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
     let rig = Desert {
         grounds: move grounds, stones: move stones, sand: sand_material(mut g)?, prints: move treads, pressed: pressed_material(mut g)?, truck: move truck, oasis: move oasis
         panel: g.add(bloodshot.Mesh3D.panel()), hull: g.add(move hull), sky, dust: move dust, dust_from: c.dust_from
-        sun: c.sun, exposure: c.exposure, spp: c.spp, title_w: bloodshot.exact_advance("HARMATTAN", 54.0, ui.FACE_MEDIUM)
+        sun: c.sun, exposure: c.exposure, spp: c.spp
     }
     let names: [str; 7] = ["Dune sea", "Flank", "Wheel", "Jump", "Lead", "Horizon", "Ford"]
     let seq = bloodshot.Seq.new()
@@ -945,17 +901,10 @@ priv fn film(c: Settings, wav: Option<str>) -> bloodshot.Scene<Desert>
         if k > 0 { cuts.push(at) }
     }
     seq.seek(bloodshot.ms(45000))
-    let clips: Vec<bloodshot.AudioClip> = match wav {
-        .Some(path) => {
-            bloodshot.write_wav_i16(path, soundtrack())?
-            [bloodshot.AudioClip.single(path)]
-        }
-        .None => []
-    }
     bloodshot.Scene<Desert> {
         title: "Harmattan", duration_ns: bloodshot.ms(45000), rig: move rig, geometry: move g
         spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(24u32), ..bloodshot.CanvasSpec.hd1080p60() }
-        tl: seq.compile_timeline()?, audio: move clips, cuts: move cuts
+        tl: seq.compile_timeline()?, cuts: move cuts
     }
 }
 
@@ -966,8 +915,7 @@ pub fn main() -> u8 {
             params.apply_cli_overrides()?
             let settings = controls(mut params)?
             let .Some(opts) = params.finish()? else { return 0u8 }
-            let wav: Option<str> = if opts.uses_audio() { .Some("target/harmattan.wav") } else { .None }
-            bloodshot.run_scene_cli(film(settings, wav)?, opts)
+            bloodshot.run_scene_cli(film(settings)?, opts)
         } catch {
             e => { std.sys.Stdio.eprintln("Harmattan: ${e.detail}"); 1u8 }
         }
