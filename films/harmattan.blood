@@ -902,9 +902,9 @@ priv fn film(c: Settings) -> bloodshot.Scene<Desert>
     }
     seq.seek(bloodshot.ms(45000))
     bloodshot.Scene<Desert> {
-        title: "Harmattan", duration_ns: bloodshot.ms(45000), rig: move rig, geometry: move g
+        title: "Erg 58", duration_ns: bloodshot.ms(45000), rig: move rig, geometry: move g
         spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(24u32), ..bloodshot.CanvasSpec.hd1080p60() }
-        tl: seq.compile_timeline()?, cuts: move cuts
+        tl: seq.compile_timeline()?, audio: [], cuts: move cuts
     }
 }
 
