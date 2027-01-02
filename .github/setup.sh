@@ -11,7 +11,7 @@ cd "$RUNNER_TEMP"
 curl -fsSL --retry 3 -o wgpu.zip https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip
 echo "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a  wgpu.zip" | sha256sum -c -
 mkdir -p ~/.local/opt/wgpu-29 ff
-unzip -q wgpu.zip -d ~/.local/opt/wgpu-29
+unzip -qo wgpu.zip -d ~/.local/opt/wgpu-29
 curl -fsSL --retry 3 -o ff.tar.xz https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-linux64-gpl-shared-8.1.tar.xz
 echo "e74164b65c9ea1487ace76af2c1ff7b3b1476bd4d62bd584b0fd986e0a8f3222  ff.tar.xz" | sha256sum -c -
 tar -xJf ff.tar.xz -C ff --strip-components=1
