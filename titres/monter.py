@@ -69,13 +69,17 @@ def titrer(im, t):
     return im
 
 
+def rang(lot):
+    """Place du morceau dans le film. Lus dans cet ordre, rien ne s'accumule en mémoire."""
+    n = int(Path(lot).stem.split("-")[1])
+    return next(i for i, (a, b) in enumerate(PLANS) if a <= n < b), n
+
+
 def monter(w, h, son, sortie, lots):
     liste = Path(sortie).with_suffix(".txt")
-    liste.write_text("".join(f"file '{Path(l).resolve()}'\n" for l in sorted(lots)))
-    choix = "".join(f"[0:v]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[v{i}];" for i, (a, b) in enumerate(PLANS))
-    choix += "".join(f"[v{i}]" for i in range(len(PLANS))) + f"concat=n={len(PLANS)},format=rgb24"
-    lit = subprocess.Popen(["ffmpeg", "-v", "error", "-f", "concat", "-safe", "0", "-i", liste, "-filter_complex", choix,
-                            "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
+    liste.write_text("".join(f"file '{Path(l).resolve()}'\n" for l in sorted(lots, key=rang)))
+    lit = subprocess.Popen(["ffmpeg", "-v", "error", "-f", "concat", "-safe", "0", "-i", liste, "-fps_mode", "passthrough",
+                            "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     ecrit = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(FPS),
                               "-i", "-", "-i", son, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
                               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:v", "libx264",
