@@ -689,7 +689,7 @@ priv fn draw_truck(r: Truck, mut s: bloodshot.Scene3D, a: Pose, b: Pose) {
     let base = a.body.origin.y + 0.5
     for piece in r.shell {
         let fit = body_fit(piece.world)
-        put(mut s, piece.part.mesh, a.body.compose(fit), b.body.compose(fit), bloodshot.Material3D { weather: dusty(0.35, 0.35, base), ..piece.part.material })
+        put(mut s, piece.part.mesh, a.body.compose(fit), b.body.compose(fit), bloodshot.Material3D { metallic: 0.0, roughness: 0.55, metallic_roughness_map: bloodshot.Map3D {}, weather: dusty(0.35, 0.35, base), ..piece.part.material })
     }
     put(mut s, r.lamp, a.body, b.body, bloodshot.Material3D { albedo: v(0.8, 0.8, 0.8), roughness: 0.2, emission: v(26.0, 21.0, 14.0) })
     let number = bloodshot.Material3D { albedo: v(0.86, 0.86, 0.86), albedo_map: r.number, roughness: 0.5, clearcoat: 0.2, weather: dusty(0.2, 0.3, base) }
