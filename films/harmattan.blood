@@ -470,7 +470,7 @@ priv fn spray_drops(zt: f32, shutter_s: f32) -> bloodshot.SphereCloud3D {
                     let e = rnd(id, 34u32)
                     let loose = 0.05 + 0.25 * j.age
                     let off = v(rnd(id, 35u32) - 0.5, rnd(id, 36u32) - 0.5, rnd(id, 37u32) - 0.5).mul(loose)
-                    c.push_droplet(bloodshot.Droplet { position: j.at.add(off), radius: 0.0020 + 0.015 * e * e * e * e * e, velocity: j.vel.mul(shutter_s * pace(WADI)), stretch: 1.0 + 0.8 * rnd(id, 38u32) })
+                    c.push_droplet(bloodshot.Droplet { position: j.at.add(off), radius: 0.0018 + 0.0095 * e * e * e * e * e, velocity: j.vel.mul(shutter_s * pace(WADI)), stretch: 1.0 + 0.8 * rnd(id, 38u32) })
                 }
             }
         }
@@ -559,7 +559,7 @@ priv fn draw_oasis(o: Oasis, mut s: bloodshot.Scene3D, zt: f32, shutter_s: f32, 
     if frame < o.water.len() {
         s.instance(o.water[frame], bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), roughness: 0.05, base_ior: 1.333, diffuse_roughness: 0.2 })
     }
-    s.sphere_cloud(spray_drops(zt, shutter_s), bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.86, 0.82, 0.76), roughness: 0.06, base_ior: 1.333 })
+    s.sphere_cloud(spray_drops(zt, shutter_s), bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.96, 0.94, 0.90), roughness: 0.0, ior: 1.333, transmission: 1.0, transparent_shadows: true })
     let blade = bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), roughness: 0.55, specular_weight: 0.5, diffuse_transmission: 0.35 }
     for i in 0..520 {
         let far: f32 = if rnd(i, 61u32) < 0.72 { -1.0 } else { 1.0 }
